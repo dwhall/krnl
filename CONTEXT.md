@@ -60,8 +60,9 @@ Source: https://github.com/dwhall/krnl
 
 ## Platform & Project Contracts
 - `plat.nim` defines the `Platform` concept and `include`s `plat_<platform>` chosen by
-  `-d:platform=<platform>` (unknown value = compile error). A platform provides compile-time
-  `irqCnt`, `fpuAvail`, `nvicPriorityBits`, `vtorAlignment` and run-time `initPlat`.
+  `-d:platform=<platform>` (unknown value = compile error). 
+- A platform provides compile-time `irqCnt`, `fpuAvail`, `nvicPriorityBits`, `vtorAlignment`
+  and run-time `initPlat`.
 - To add an ARMv7-M MCU: create `src/plat/<mcu>/`, add a case to `plat.nim`, set `platform`.
 - The project's `proj` module provides `EventValue` (see `deps/cnfg/proj.md`).
 

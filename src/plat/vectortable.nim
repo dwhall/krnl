@@ -11,7 +11,13 @@
 ##     B1.5 Armv7-M exception model
 ##
 
+import std/bitops
 import plat
+
+func vtorAlignment(): int {.compileTime.} =
+  ## Vector Table Struct := {PtrToStack, 15 Exceptions, platform interrupt count}
+  let sizeofVectorTable = (1 + 15 + irqCnt()) * 4 # sizeof(ptr)
+  1 shl fastLog2(sizeofVectorTable)
 
 type
   ExnHandler = proc() {.noconv.}

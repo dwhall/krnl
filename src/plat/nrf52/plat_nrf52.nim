@@ -3,7 +3,6 @@
 ## Platform-specific definitions for the nrf52 processor
 ##
 
-import bitops
 import nrf52840/[clock, device]
 
 {.compile: "vector_table_nrf52.c".}
@@ -14,14 +13,12 @@ func irqCnt*(): int {.compileTime.} =
   48
 
 func fpuAvail*(): bool {.compileTime.} =
+  ## Comes from the SVD file
   cpu.fpuAvail
 
 func nvicPriorityBits*(): int {.compileTime.} =
+  ## Comes from the SVD file
   cpu.nvicPriorityBits
-
-func vtorAlignment*(): int {.compileTime.} =
-  let sizeofVectorTable = (16 + irqCnt()) * 4
-  1 shl succ fastLog2(sizeofVectorTable)
 
 #### Platform initialization
 

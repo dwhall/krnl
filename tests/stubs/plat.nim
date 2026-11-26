@@ -11,7 +11,4 @@ func fpuAvail*(): bool {.compileTime.} =
 func nvicPriorityBits*(): int {.compileTime.} =
   3
 
-func vtorAlignment*(): int {.compileTime.} =
-  128
-
 type IrqNmbr* = range[0 .. irqCnt() - 1] # mirrors plat.nim
