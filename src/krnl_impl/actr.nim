@@ -49,7 +49,7 @@ type
 
 proc initActr*[T: Actr](
     self: var T,
-    evntQueLen: int,
+    eventQueCap: int,
     priority: ActrPriority,
     handler: EventHandler[T],
 ) =
@@ -57,7 +57,7 @@ proc initActr*[T: Actr](
   ## The irqNmbr field is set when the Actr is registered with the kernel.
   ## Casting the handler to EventHandler[Actr] is safe because
   ## a var T is passed as a pointer and T's Actr part is at offset 0.
-  self.eventQueue = initDeque[Event](evntQueLen)
+  self.eventQueue = initDeque[Event](eventQueCap)
   self.priority = priority
   self.eventHandler = cast[EventHandler[Actr]](handler)
 

@@ -42,7 +42,7 @@ type
       proc(firstCallTicks: SysTick, callback: PrivilegedModeCallback, prescaler: uint32)
     getTicks*: proc(): SysTick
 
-  sysTimerDecl = object
+  SysTimerDecl = object
     intervalMs: uint32
     sig: Signal
 
@@ -52,9 +52,9 @@ proc SigSysTimer*(sigOrd: static uint32): Signal {.compiletime.} =
 
 proc declareSysTimer*(
     intervalMs: static uint32, sigOrd: static uint32
-): sysTimerDecl {.compiletime.} =
+): SysTimerDecl {.compiletime.} =
   ## Returns a system timer declaration for the given interval and signal ordinal.
-  sysTimerDecl(intervalMs: intervalMs, sig: SigSysTimer(sigOrd))
+  SysTimerDecl(intervalMs: intervalMs, sig: SigSysTimer(sigOrd))
 
 proc `<`(a, b: TimerInstance): bool =
   ## Imposes order in the heapqueue based on the next timer to expire
@@ -63,7 +63,7 @@ proc `<`(a, b: TimerInstance): bool =
 proc mainSysTimer*(
     sysTimer: ptr SysTimer,
     platTimer: sink PlatTimerIntf,
-    timerDeclarationList: openArray[sysTimerDecl],
+    timerDeclarationList: openArray[SysTimerDecl],
     prescaler: uint32 = 0,
 ) =
   ## Initializes the system timer with the given platform timer interface.

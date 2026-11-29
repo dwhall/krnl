@@ -6,7 +6,8 @@ A `Signal` is a 32-bit value that uniquely identifies the type of event that has
 Signals are the first field of an `Event` object: `Event = (Signal, Value)`.
 
 Signal values encode both the **source** (package + module) and the **signal index** within
-that source. Uniqueness is guaranteed across all software in the system.
+that source.  There is a 1-in-2 million probablility of a hash collision,
+so uniqueness of the signal value is checked at compile-time.
 
 ---
 
@@ -37,7 +38,7 @@ Each signal source (software module or Actr) is identified by a dotted namespace
 <business group>.<package>
 ```
 
-KRNL itself is a source and performs signal registration like any other module, 
+KRNL itself is a source and performs signal registration like any other module,
 with the exception that certain KRNL-internal signals used during early boot/init
 may be available before full registration is complete.
 

@@ -32,7 +32,7 @@ Source: https://github.com/dwhall/krnl
 | signal registry | `krnl_impl/signal_registry` | Actrs register signals they provide and subscribe to those they need | Working |
 | `event` | `krnl_intf/event` | Signal + value, published to subscribers or posted to one actr | Working |
 | `systimer` | `krnl_impl/systimer`, `plat/<platform>/timer_<platform>` | 64-bit SysTick; project timers (published after init) and private timers (one actr; one-shot or periodic) | Working |
-| event queue | `krnl_impl/ringque` | Per-actr FIFO event queue | Working, lightly exercised |
+| event queue | `std/deques` | Per-actr FIFO event queue | Working, lightly exercised |
 | actr set | `krnl_intf/actr_set`, `krnl_intf/bitflags` | Bitflags of actr IrqNmbr matching the NVIC pending registers | Working |
 | `plat` | `plat/` | Boot, reset, vector table, RTT debug output, per-MCU support (`nrf52` first) | Working |
 | system events | | Events all actrs must handle, or that most actrs find useful | Not started |

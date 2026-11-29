@@ -11,7 +11,7 @@ import std/bitops
 import armv7m/[fp, scb]
 import plat
 
-proc validateNvicPriorityConfig() {.inline.} =
+proc validateNvicPriorityCnfg() {.inline.} =
   ## Validates the NVIC's priority configuration
   ## and configures the core's floating-point unit
 
@@ -44,6 +44,6 @@ proc setNvicPriorityGrouping(grouping: static uint32 = 0) {.inline.} =
 proc bootPlat*() =
   ## Initializes the system after reset
   ## This is called after NimMain() and before main()
-  validateNvicPriorityConfig()
+  validateNvicPriorityCnfg()
   initFpu()
   setNvicPriorityGrouping()

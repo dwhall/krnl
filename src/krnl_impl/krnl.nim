@@ -11,8 +11,8 @@ import ../krnl_intf/[effects, event, signal, namespace]
 
 type Krnl* = object
   vectorTable: RamVectorTable
-  sigReg: SignalRegistry
-  actrReg: array[IrqNmbr, ptr Actr]
+  sigRegistry: SignalRegistry
+  actrRegistry: array[IrqNmbr, ptr Actr]
 
 # TODO: armabi module?
 type StackedFrame = object
@@ -151,8 +151,8 @@ proc dispatchIsrBody(ctx: ptr DispatchFrame, irqNmbr: IrqNmbr) {.noconv.} =
   # Actrs are less urgent than every other exception, so a dispatchIsr only
   # interrupts Thread mode or another (less urgent) dispatchIsr, both on MSP.
   assert (ctx.excReturn and 0x4'u32) == 0, "dispatchIsr interrupted a PSP context"
-  assert k.actrReg[irqNmbr] != nil, "Actr not registered"
-  let actr = k.actrReg[irqNmbr]
+  assert k.actrRegistry[irqNmbr] != nil, "Actr not registered"
+  let actr = k.actrRegistry[irqNmbr]
   let evnt = actr[].popEvent()
   ctx.frame.r0 = cast[uint32](actr)
   ctx.frame.r1 = evnt.sig.uint32
@@ -202,7 +202,7 @@ proc default_Handler() {.importc: "default_Handler", noconv.}
 
 proc registerSignals*(nsHash: NamespaceHash32, maxSig: uint32): SigPubToken =
   ## Register a series of signals with the kernel.
-  k.sigReg.registerSignals(nsHash, maxSig)
+  k.sigRegistry.registerSignals(nsHash, maxSig)
 
 proc registerIrqHandler*(irqNmbr: IrqNmbr, irqHandler: IrqHandler) =
   ## Sets the device handler in the RAM vector table,
@@ -214,8 +214,6 @@ proc registerIrqHandler*(irqNmbr: IrqNmbr, irqHandler: IrqHandler) =
 proc registerActr*(actr: ptr Actr) =
   ## Register the actor with the kernel, give it an interrupt slot
   ## so it may be activated by pending an interrupt.
-  ## Returns ... TBD
-  # Temporary kernel-side adapter for the RegisterActor syscall path.
   assert actr != nil
   let findResult = k.vectorTable.findIrqHandler(default_Handler)
   if findResult < 0:
@@ -223,7 +221,7 @@ proc registerActr*(actr: ptr Actr) =
     return
   let irqNmbr = IrqNmbr(findResult)
   actr[].irqNmbr = irqNmbr
-  k.actrReg[irqNmbr] = actr
+  k.actrRegistry[irqNmbr] = actr
   k.vectorTable.setIrqHandler(irqNmbr, dispatchIsr)
   setPriority(irqNmbr, actr[].priority)
   enableIrq(irqNmbr)
@@ -251,13 +249,13 @@ proc setPriority(irqNmbr: IrqNmbr, prio: ActrPriority) =
 
 proc subscribe*(actr: ptr Actr, sig: Signal) =
   ## Subscribes an already-registered actr to a published signal.
-  assert actr != nil and actr in k.actrReg
-  k.sigReg.subscribe(sig, actr[].irqNmbr)
+  assert actr != nil and actr in k.actrRegistry
+  k.sigRegistry.subscribe(sig, actr[].irqNmbr)
 
 proc unsubscribe*(actr: ptr Actr, sig: Signal) =
   ## Unsubscribes an actr from a signal.
-  assert actr != nil and actr in k.actrReg
-  k.sigReg.unsubscribe(sig, actr[].irqNmbr)
+  assert actr != nil and actr in k.actrRegistry
+  k.sigRegistry.unsubscribe(sig, actr[].irqNmbr)
 
 proc postEvent*(actr: ptr Actr, e: sink Event) {.tags: [PrivilegedModeEffect].} =
   ## Posts an event to the actr and schedules the actr for execution
@@ -270,8 +268,8 @@ proc publishEvent*(evnt: Event) =
   ## Copies `evnt` to every actr subscribed to the event's signal and schedules
   ## them.  Callable from a kernel interrupt handler or privileged thread.
   # TBD: crit section?
-  let subscribers = k.sigReg.getSubscribersTo(evnt.sig)
-  for (n, actr) in k.actrReg.pairs:
+  let subscribers = k.sigRegistry.getSubscribersTo(evnt.sig)
+  for (n, actr) in k.actrRegistry.pairs:
     if (actr != nil) and subscribers.contains(IrqNmbr(n)):
       postEvent(actr, evnt)
   subscribers.schedule()

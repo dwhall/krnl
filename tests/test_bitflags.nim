@@ -112,13 +112,13 @@ test "excl SHOULD NOT compile if the flag is out of bounds":
   check true
   discard bf
 
-test "excl an empty Bitfields SHOULD NOT cause the cardinality to underflow":
+test "excl an empty Bitflags SHOULD NOT cause the cardinality to underflow":
   var bf: Bitflags[20]
   check bf.card == 0
   bf.excl 5
   check bf.card == 0
 
-test "incl a full Bitfields SHOULD NOT cause the cardinality to overflow":
+test "incl a full Bitflags SHOULD NOT cause the cardinality to overflow":
   var bf: Bitflags[32]
   for i in 0'u16 ..< 32:
     bf.incl i
