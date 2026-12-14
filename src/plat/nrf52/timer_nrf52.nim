@@ -44,7 +44,7 @@ proc getTicks(): SysTick =
     if rtc1Overflows == overflows:
       return (hi.SysTick shl rtc1CounterBits) or lo.SysTick
 
-proc stopTimer() =
+proc stopTimer() {.tags: [PrivilegedModeEffect].} =
   ## Stops the hardware timer, clear pending interrupt
   RTC1.TASKS_STOP.TASKS_STOP(1)
   RTC1.TASKS_CLEAR.TASKS_CLEAR(1)

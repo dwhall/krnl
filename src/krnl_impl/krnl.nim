@@ -49,9 +49,9 @@ proc setNvicPriority(
   irqNmbr: IrqNmbr, nvicPrio: NvicPriority
 ) {.tags: [PrivilegedModeEffect].}
 
-proc setPriority(irqNmbr: IrqNmbr, prio: ActrPriority) {.tags: [PrivilegedModeEffect].}
+proc setPriority(irqNmbr: IrqNmbr, prio: ActrPriority)
 
-proc initKrnl*(self: ptr Krnl) =
+proc initKrnl*(self: ptr Krnl) {.tags: [PrivilegedModeEffect].} =
   ## Saves a reference to the Krnl and COPIES the non-vol vector table to RAM
   ## This is called before switchToRamVectorTable()
   k = self # this should be the ONLY place where k is set
@@ -143,7 +143,7 @@ proc dispatchReturnSvc*() {.noconv, asmNoStackFrame, tags: [PrivilegedModeEffect
     bx    lr
   """
 
-proc dispatchIsrBody(ctx: ptr DispatchFrame, irqNmbr: IrqNmbr) {.noconv.} =
+proc dispatchIsrBody(ctx: ptr DispatchFrame, irqNmbr: IrqNmbr) {.noconv, tags: [PrivilegedModeEffect].} =
   ## Pops the actr's next event from its queue and fills in ctx so that
   ## dispatchIsr's exception return calls the actr's eventHandler
   ## with the event and then returns into dispatchReturn.
