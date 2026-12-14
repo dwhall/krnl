@@ -36,7 +36,7 @@ Source: https://github.com/dwhall/krnl
 | actr set | `krnl_intf/actr_set`, `krnl_intf/bitflags` | Bitflags of actr IrqNmbr matching the NVIC pending registers | Working |
 | `plat` | `plat/` | Boot, reset, vector table, RTT debug output, per-MCU support (`nrf52` first) | Working |
 | system events | | Events all actrs must handle, or that most actrs find useful | Not started |
-| `awsm` | | Actrs With State Machines: hierarchical state machines via swapped event handlers | Not started |
+| `awsm`    | | Actrs With State Machines: actrs update their event handler to effect a hierarchical state machine | Not started |
 | `prot` | | MPU memory and peripheral protection | Far back burner |
 
 ## Coding Conventions
@@ -79,5 +79,4 @@ KRNL is built for hardware only from a project, whose `config.nims` supplies:
 - `tests/config.nims` puts `tests/stubs/` ahead of the real modules and defines `domain=test`.
 
 ## AI Assistance
-This project is designed by humans. AI may assist but must not operate open-ended:
-stay within the requested task.
+This project is designed by humans. AI may assist but humans review and commit the code.

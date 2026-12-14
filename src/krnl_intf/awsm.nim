@@ -1,207 +1,147 @@
-## Copyright 2025 Dean Hall
+## Copyright 2025 Dean Hall See LICENSE for details
 ##
-## awsm: active objects with state machines.
-## an event-driven framework for real-time concurrency in embedded systems
+## KRNL interface: Awsm, an Actr With State Machine
+##
+## An Awsm is an Actr whose eventHandler is a dispatcher that runs each event
+## through a hierarchical state machine.  Each state is a StateHandler;
+## a StateHandler names its superstate and its transition targets.
+## The state machine follows UML statechart transition semantics:
+## nested states, entry and exit actions, initial transitions
+## and guarded transitions.
 ##
 ## Reference: https://www.state-machine.com/active-object
 ##
 
-## The Signal is an ordinal value that discriminates an Event.
-## Its size is defined at compile-time, defaulting to 8-bit signed.
-when defined(sig16):
-  type Signal* = int16
-elif defined(sig32):
-  type Signal* = int32
-else:
-  type Signal* = int8
-
-## The Value is an optional, arbitrary value that accompanies a signal.
-## Its size is defined at compile-time, defaulting to 32-bit signed.
-when defined(val64):
-  type Value* = int64
-elif defined(val16):
-  type Value* = int16
-else:
-  type Value* = int32
+import proj
+import actr, effects, signal
 
 type
-  ## An Awsm is an Active object With a State Machine that acts on
-  ## events serialized in its event queue.  It can also spawn child Awsms.
-  Awsm* = ref object of RootObj
-    currentHandler: EventHandler
-    evtQueue: seq[Event]
-    children: seq[Awsm]
+  ## An Awsm is an Actr With a State Machine.  Its Actr eventHandler is
+  ## `dispatch`, which runs each event through the current state's handler
+  ## and, as needed, its superstates' handlers.
+  Awsm* = object of Actr
+    currentHandler: StateHandler
 
-  ## Events are the fundamental and primary communication between Awsms.
-  ## Events are posted from one Awsm to a child Awsm,
-  ## or published so that every Awsm might receive the Event.
-  Event* = object
-    sig*: Signal
-    val*: Value
-
-  ## An Awsm has at least one EventHandler, which may optionally transition
-  ## to another EventHandler in response to an Event; forming a state machine.
+  ## A StateHandler is one state of an Awsm's state machine.  It may
+  ## transition to another StateHandler in response to a signal.
   ##
-  ## Every handler takes the base Awsm type.  A handler for an Awsm subtype
-  ## converts it (without a cast) to reach the subtype's fields,
-  ## using declareSelf:
+  ## Every StateHandler takes the base Awsm type.  A StateHandler for an
+  ## Awsm subtype reaches the subtype's fields by converting `base` in place:
   ##
-  ##   proc s1(base: Awsm, evt: Event): HandlerReturn =
-  ##     declareSelf(base, MyAwsm)
+  ##   proc s1(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+  ##       {.forbids: [PrivilegedModeEffect].} =
+  ##     MyAwsm(base).foo = 0
   ##
+  ## Convert at each use; don't bind the conversion to a local: copying an
+  ## Actr is prohibited, so `let`/`var x = MyAwsm(base)` does not compile.
   ## The conversion is checked at runtime: giving a handler the wrong subtype
-  ## raises ObjectConversionDefect (unless checks are off, e.g. -d:danger).
-  EventHandler* = proc(self: Awsm, event: Event): HandlerReturn {.nimcall.}
-
-  ## Every EventHandler returns a HandlerReturn code to indicate
-  ## how the event was processed.
-  HandlerReturn* = enum
-    RetSuper
-    #RetSuperSub
-    RetUnhandled
-    RetHandled
-    RetIgnored
-    RetEntry
-    RetExit
-    #RetNull
-    RetTransitioned
-    #RetTransInit
-    #RetTransEp
-    #RetTransHist
-    #RetTransXp
-
-  ## There are three categories of signals meant for different use cases.
-  ## Private signals are posted to self and children only; they cannot be published.
-  ## System signals are for use by the Awsm framework.
-  ## Public signals are used for inter-Awsm communication via publishing,
-  ## but may also be posted to self and children.
-  PrvSignal* = Signal.low .. -1.Signal
-  SysSignal = 0.Signal .. 3.Signal
-  PubSignal* = SysSignal.high + 1.Signal .. Signal.high
+  ## raises ObjectConversionDefect (unless object checks are off).
+  ## Declare the `forbids` pragma on every StateHandler: a handler whose
+  ## effects are not yet known (forward-declared, or one that names itself
+  ## as a transition target) otherwise does not match this type.
+  StateHandler* = proc(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn {.
+    nimcall, forbids: [PrivilegedModeEffect]
+  .}
 
 const
-  ## The maximum nesting depth of event handlers (not counting top).
+  ## The maximum nesting depth of state handlers (not counting top).
   ## Transition paths are fixed-size arrays of this length, so that
   ## no transition allocates heap memory.
   ## Override at compile time, e.g. -d:MaxHandlerNestDepth=8
   MaxHandlerNestDepth {.intdefine.} = 6
 
-  ## SysSignals are used internally by the Awsm framework
-  ## for hierarchical traversal of nested event handlers
-  Empty = 0.SysSignal
-  Entry = 1.SysSignal
-  Exit = 2.SysSignal
-  Init = 3.SysSignal
-  ## System signals
-  EmptySig* = Empty.Signal
-  EntrySig* = Entry.Signal
-  ExitSig* = Exit.Signal
-  InitSig* = Init.Signal
-  ## System events (index via system signals) are declared constants
-  ## as an optimization to avoid repeated construction of often-used events
-  SystemEvt = [
-    Event(sig: EmptySig, val: default(Value)),
-    Event(sig: EntrySig, val: default(Value)),
-    Event(sig: ExitSig, val: default(Value)),
-    Event(sig: InitSig, val: default(Value)),
-  ]
+  ## System signals used by the Awsm framework to traverse nested states.
+  ## A StateHandler is triggered with these signals directly;
+  ## they are never posted or published through the krnl.
+  EmptySig* = Sig("krnl.awsm.sys", 0)
+  EntrySig* = Sig("krnl.awsm.sys", 1)
+  ExitSig* = Sig("krnl.awsm.sys", 2)
+  InitSig* = Sig("krnl.awsm.sys", 3)
 
-type
-  HandlerPath = object
-    ## A fixed-capacity path of handlers through the state hierarchy
-    items: array[MaxHandlerNestDepth, EventHandler]
-    len: int
+type HandlerPath = object
+  ## A fixed-capacity path of handlers through the state hierarchy
+  items: array[MaxHandlerNestDepth, StateHandler]
+  len: int
 
-func add(path: var HandlerPath, handler: EventHandler) =
+func add(path: var HandlerPath, handler: StateHandler) =
   doAssert path.len < MaxHandlerNestDepth,
     "State nesting is deeper than MaxHandlerNestDepth"
   path.items[path.len] = handler
   inc path.len
 
-func contains(path: HandlerPath, handler: EventHandler): bool =
+func contains(path: HandlerPath, handler: StateHandler): bool =
   for i in 0 ..< path.len:
     if path.items[i] == handler:
       return true
 
-func `[]`(path: HandlerPath, i: int): EventHandler =
+func `[]`(path: HandlerPath, i: int): StateHandler =
   assert i < path.len
   path.items[i]
 
-func high(path: HandlerPath): int = path.len - 1
+func high(path: HandlerPath): int =
+  path.len - 1
 
 when not defined(release):
-  func `$`*(s: EventHandler): string =
+  func `$`*(s: StateHandler): string =
     ## Emits the handler's address as a string to help debugging
     result = s.repr
 
-func currentHandler*(self: Awsm): EventHandler {.inline.} =
+func currentHandler*(self: Awsm): StateHandler {.inline.} =
   ## The Awsm's current state (read-only outside this module)
   self.currentHandler
 
-proc setHandler(self: Awsm, handler: EventHandler) {.inline.} =
+proc setHandler(self: var Awsm, handler: StateHandler) {.inline.} =
   ## Private setter used by the exported templates
   self.currentHandler = handler
 
-proc initAwsm*(self: Awsm, initial: EventHandler) =
-  ## Sets the initial handler.  Call init() to take the initial transition.
-  self.currentHandler = initial
-
-func postEvent*(self: Awsm, evt: Event) {.inline.} =
-  ## Post an event to the Awsm's queue
-  self.evtQueue.add(evt)
-
-proc top*(self: Awsm, evt: Event): HandlerReturn {.nimcall.} =
+proc top*(
+    self: var Awsm, sig: Signal, val: EventValue
+): HandlerReturn {.nimcall, forbids: [PrivilegedModeEffect].} =
   ## The top handler ignores all events
   discard self
-  discard evt
+  discard sig
+  discard val
   RetIgnored
 
-template returnTransitioned*(self: Awsm, nextHandler: EventHandler) =
+template returnTransitioned*(self: var Awsm, nextHandler: StateHandler) =
   ## Sets the transition target and returns "RetTransitioned" from the handler
   setHandler(self, nextHandler)
   return RetTransitioned
 
-template returnSuper*(self: Awsm, superHandler: EventHandler) =
+template returnSuper*(self: var Awsm, superHandler: StateHandler) =
   ## Sets the superstate and returns "RetSuper" from the handler
   setHandler(self, superHandler)
   return RetSuper
 
-template declareSelf*(base: Awsm, T: typedesc) =
-  ## Declares `self`, the handler's Awsm converted to its subtype T.
-  ## The conversion is checked unless object checks are off (e.g. -d:danger).
-  ## `self` is a cursor (it does not own the object, which the dispatcher
-  ## keeps alive), so there is no reference counting on each handler call.
-  let self {.inject, cursor.} = T(base)
+template trig(self: var Awsm, state: StateHandler, sig: Signal): HandlerReturn =
+  ## Triggers a state handler with the given system signal and no value
+  state(self, sig, default(EventValue))
 
-template trig(self: Awsm, state: EventHandler, sig: SysSignal): HandlerReturn =
-  ## Triggers an event with the given system signal
-  state(self, SystemEvt[sig.Signal])
-
-template enter*(self: Awsm, state: EventHandler): HandlerReturn =
+template enter*(self: var Awsm, state: StateHandler): HandlerReturn =
   ## Triggers entry action in an Awsm
-  trig(self, state, Entry)
+  trig(self, state, EntrySig)
 
-template exit*(self: Awsm, state: EventHandler): HandlerReturn =
+template exit*(self: var Awsm, state: StateHandler): HandlerReturn =
   ## Triggers exit action in an Awsm
-  trig(self, state, Exit)
+  trig(self, state, ExitSig)
 
 ####
 
-proc followInitialTransitions(self: Awsm, source: EventHandler): EventHandler =
+proc followInitialTransitions(self: var Awsm, source: StateHandler): StateHandler =
   ## Follows an initial transition chain if it exists.
   ## Returns the final target state after all initial transitions
   result = source
-  if RetTransitioned == self.trig(source, Init):
+  if RetTransitioned == self.trig(source, InitSig):
     var path: HandlerPath
     # Build path from initial transition target, up to source
     path.add(self.currentHandler) # initial transition target
-    discard trig(self, self.currentHandler, Empty)
+    discard trig(self, self.currentHandler, EmptySig)
     while self.currentHandler != source:
       # top is its own superstate; reaching it means the walk would never end
       doAssert self.currentHandler != top,
         "Initial transition target is not a substate of its source state"
       path.add(self.currentHandler)
-      discard trig(self, self.currentHandler, Empty)
+      discard trig(self, self.currentHandler, EmptySig)
     # Restore the initial transition target
     self.currentHandler = path[0]
     # Enter the states in the reverse order of the path (downward to target)
@@ -210,11 +150,11 @@ proc followInitialTransitions(self: Awsm, source: EventHandler): EventHandler =
     # Recursively follow any further initial transitions
     result = followInitialTransitions(self, path[0])
 
-proc init*(self: Awsm) =
+proc init*(self: var Awsm) =
   ## Execute the top-most and all subsequent initial transitions
   # Call the initial handler outside of assert so it runs even when
   # assertions are disabled (e.g. -d:danger)
-  let status = self.currentHandler(self, SystemEvt[InitSig])
+  let status = trig(self, self.currentHandler, InitSig)
   assert status == RetTransitioned
   let target = self.currentHandler
 
@@ -223,14 +163,14 @@ proc init*(self: Awsm) =
   var state = target
   while state != top:
     path.add(state)
-    discard trig(self, state, Empty)
+    discard trig(self, state, EmptySig)
     state = self.currentHandler
   for i in countdown(path.high, 0):
     discard enter(self, path[i])
 
   self.currentHandler = followInitialTransitions(self, target)
 
-proc findLCA(self: Awsm, source, target: EventHandler): EventHandler =
+proc findLCA(self: var Awsm, source, target: StateHandler): StateHandler =
   ## Find the Least Common Ancestor of source and target
   var targetPath: HandlerPath
 
@@ -240,7 +180,7 @@ proc findLCA(self: Awsm, source, target: EventHandler): EventHandler =
   var state = target
   while state != top:
     targetPath.add(state)
-    discard trig(self, state, Empty)
+    discard trig(self, state, EmptySig)
     state = self.currentHandler
 
   # Walk from source (inclusive) toward top; the first state that is
@@ -249,13 +189,13 @@ proc findLCA(self: Awsm, source, target: EventHandler): EventHandler =
   while state != top:
     if state in targetPath:
       return state
-    discard trig(self, state, Empty)
+    discard trig(self, state, EmptySig)
     state = self.currentHandler
 
   # No common ancestor below top
   return top
 
-proc executeTransition(self: Awsm, source, target: EventHandler) =
+proc executeTransition(self: var Awsm, source, target: StateHandler) =
   ## Execute the complete transition from source to target
 
   # Special case: transition to self (exit, re-enter, follow initial transition)
@@ -266,14 +206,14 @@ proc executeTransition(self: Awsm, source, target: EventHandler) =
     return
 
   # Special case: transition to superstate (superstate is not exited or entered)
-  discard trig(self, source, Empty)
+  discard trig(self, source, EmptySig)
   if self.currentHandler == target:
     discard exit(self, source)
     self.currentHandler = followInitialTransitions(self, target)
     return
 
   # Special case: transition to direct substate
-  discard trig(self, target, Empty)
+  discard trig(self, target, EmptySig)
   if self.currentHandler == source:
     discard enter(self, target)
     self.currentHandler = followInitialTransitions(self, target)
@@ -285,8 +225,8 @@ proc executeTransition(self: Awsm, source, target: EventHandler) =
   # Exit from source up to (not including) LCA
   var current = source
   while current != lca:
-    discard trig(self, current, Exit)
-    discard trig(self, current, Empty)
+    discard trig(self, current, ExitSig)
+    discard trig(self, current, EmptySig)
     current = self.currentHandler
 
   # Build entry path in reverse (from target up to LCA)
@@ -294,7 +234,7 @@ proc executeTransition(self: Awsm, source, target: EventHandler) =
   var state = target
   while state != lca:
     entryPath.add(state)
-    discard trig(self, state, Empty)
+    discard trig(self, state, EmptySig)
     state = self.currentHandler
 
   # Enter from LCA down to target
@@ -304,27 +244,32 @@ proc executeTransition(self: Awsm, source, target: EventHandler) =
   # We may have trainsitioned to a state with an initial transition
   self.currentHandler = followInitialTransitions(self, target)
 
-proc dispatch*(self: Awsm, evt: Event) =
-  ## Process the event through the Awsm's handler
+proc dispatch*(
+    self: var Awsm, sig: Signal, val: EventValue
+): HandlerReturn {.nimcall, forbids: [PrivilegedModeEffect].} =
+  ## Process the event through the Awsm's state handlers.
+  ## This is the Awsm's Actr eventHandler, so the krnl calls it for each event.
+  ## Returns RetTransitioned if the event caused a transition,
+  ## else what the handling (or ignoring) state returned.
   let startState = self.currentHandler
 
   # Trace event upward
   var source = self.currentHandler
-  var status = source(self, evt)
+  var status = source(self, sig, val)
   while true:
     # An unhandled event (e.g. a guard evaluated false) continues upward
     # to the superstate, like an event the handler did not mention
     if status == RetUnhandled:
-      status = trig(self, source, Empty)
+      status = trig(self, source, EmptySig)
     if status != RetSuper:
       break
     source = self.currentHandler
-    status = source(self, evt)
+    status = source(self, sig, val)
 
   # Exit early if no transition
   if status != RetTransitioned:
     self.currentHandler = startState
-    return
+    return status
 
   # Remember the target
   let target = self.currentHandler
@@ -332,8 +277,21 @@ proc dispatch*(self: Awsm, evt: Event) =
   # Exit from starting state up to source state
   var state = startState
   while state != source:
-    discard trig(self, state, Exit)
-    discard trig(self, state, Empty)  # Get superstate
+    discard trig(self, state, ExitSig)
+    discard trig(self, state, EmptySig) # Get superstate
     state = self.currentHandler
 
   executeTransition(self, source, target)
+  RetTransitioned
+
+proc initAwsm*(
+    self: var Awsm, evntQueLen: int, priority: ActrPriority, initial: StateHandler
+) =
+  ## Initializes the Awsm's Actr part with `dispatch` as its eventHandler
+  ## and sets the initial handler.  Call init() to take the initial transition.
+  initActr(self, evntQueLen, priority, dispatch)
+  self.currentHandler = initial
+
+proc `=copy`(
+  dst: var Awsm, src: Awsm
+) {.error: "Copying an Awsm is prohibited because its address is given to krnl.".}

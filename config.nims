@@ -10,7 +10,8 @@ task test, "run unit tests":
 
   # Modules that MUST fail to compile, with the error message expected from each
   const compileFailTests = [
-    ("tests/actr_copy_prevent.nim", "'=copy' is not available for type <Actr>")
+    ("tests/actr_copy_prevent.nim", "'=copy' is not available for type <Actr>"),
+    ("tests/awsm_copy_prevent.nim", "'=copy' is not available for type <Awsm>"),
   ]
   for (testFile, expectedErr) in compileFailTests:
     echo "COMPILE-FAIL TEST: ", testFile

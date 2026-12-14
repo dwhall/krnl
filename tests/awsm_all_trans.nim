@@ -11,27 +11,25 @@
 # A guard that evaluates false returns RetUnhandled so the event
 # continues to the superstate. The TERMINATE transition is omitted.
 
-import awsm
+import proj
+import actr, awsm, effects, event, signal
 
 type
-  AppSignal = enum
-    A = PubSignal.low, B, C, D, E, F, G, H, I
-
-  AllTransAwsm = ref object of Awsm
+  AllTransAwsm = object of Awsm
     foo: int
     entryCount: int # strictly for testing
     exitCount: int  # strictly for testing
 
 const
-  ASig = A.PubSignal
-  BSig = B.PubSignal
-  CSig = C.PubSignal
-  DSig = D.PubSignal
-  ESig = E.PubSignal
-  FSig = F.PubSignal
-  GSig = G.PubSignal
-  HSig = H.PubSignal
-  ISig = I.PubSignal
+  ASig = Sig("test.awsm.alltrans", 0)
+  BSig = Sig("test.awsm.alltrans", 1)
+  CSig = Sig("test.awsm.alltrans", 2)
+  DSig = Sig("test.awsm.alltrans", 3)
+  ESig = Sig("test.awsm.alltrans", 4)
+  FSig = Sig("test.awsm.alltrans", 5)
+  GSig = Sig("test.awsm.alltrans", 6)
+  HSig = Sig("test.awsm.alltrans", 7)
+  ISig = Sig("test.awsm.alltrans", 8)
 
   AEvt* = Event(sig:ASig, val:0)
   BEvt* = Event(sig:BSig, val:0)
@@ -43,148 +41,152 @@ const
   HEvt* = Event(sig:HSig, val:0)
   IEvt* = Event(sig:ISig, val:0)
 
+proc dispatch(self: var Awsm, evt: Event) =
+  ## Test convenience: dispatch an Event as the krnl would (sig, val)
+  discard awsm.dispatch(self, evt.sig, evt.val)
+
 # Fwd decls
-proc s2(base: Awsm, evt: Event): HandlerReturn
-proc s11(base: Awsm, evt: Event): HandlerReturn
-proc s211(base: Awsm, evt: Event): HandlerReturn
+proc s2(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].}
+proc s11(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].}
+proc s211(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].}
 
-proc initial(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  discard evt
-  self.foo = 0
-  returnTransitioned(self, s2)
+proc initial(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  AllTransAwsm(base).foo = 0
+  returnTransitioned(base, s2)
 
-proc newAllTransAwsm*(): AllTransAwsm =
-  var self = AllTransAwsm()
-  self.initAwsm(initial)
-  result = self
+proc initAllTransAwsm*(self: var AllTransAwsm) =
+  self.initAwsm(4, 0.ActrPriority, initial)
 
-proc s(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  case evt.sig:
+proc s(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  case sig:
   of InitSig:
-    returnTransitioned(self, s11)
+    returnTransitioned(base, s11)
   of EntrySig:
-    inc self.entryCount
+    inc AllTransAwsm(base).entryCount
     return RetHandled
   of ExitSig:
-    inc self.exitCount
+    inc AllTransAwsm(base).exitCount
     return RetHandled
   of ESig:
-    returnTransitioned(self, s11)
+    returnTransitioned(base, s11)
   of ISig:  # I [me->foo] / me->foo = 0
-    if self.foo != 0:
-      self.foo = 0
+    if AllTransAwsm(base).foo != 0:
+      AllTransAwsm(base).foo = 0
       return RetHandled
     return RetUnhandled
   else:
-    returnSuper(self, top)
+    returnSuper(base, top)
 
-proc s1(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  case evt.sig:
+proc s1(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  case sig:
   of InitSig:
-    returnTransitioned(self, s11)
+    returnTransitioned(base, s11)
   of EntrySig:
-    inc self.entryCount
+    inc AllTransAwsm(base).entryCount
     return RetHandled
   of ExitSig:
-    inc self.exitCount
+    inc AllTransAwsm(base).exitCount
     return RetHandled
   of ASig:
-    returnTransitioned(self, s1)
+    returnTransitioned(base, s1)
   of BSig:
-    returnTransitioned(self, s11)
+    returnTransitioned(base, s11)
   of CSig:
-    returnTransitioned(self, s2)
+    returnTransitioned(base, s2)
   of DSig:  # D [!me->foo] / me->foo = 1
-    if self.foo == 0:
-      self.foo = 1
-      returnTransitioned(self, s)
+    if AllTransAwsm(base).foo == 0:
+      AllTransAwsm(base).foo = 1
+      returnTransitioned(base, s)
     return RetUnhandled
   of FSig:
-    returnTransitioned(self, s211)
+    returnTransitioned(base, s211)
   of ISig:
     return RetHandled
   else:
-    returnSuper(self, s)
+    returnSuper(base, s)
 
-proc s11(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  case evt.sig:
+proc s11(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  case sig:
   of EntrySig:
-    inc self.entryCount
+    inc AllTransAwsm(base).entryCount
     return RetHandled
   of ExitSig:
-    inc self.exitCount
+    inc AllTransAwsm(base).exitCount
     return RetHandled
   of DSig:  # D [me->foo] / me->foo = 0
-    if self.foo != 0:
-      self.foo = 0
-      returnTransitioned(self, s1)
+    if AllTransAwsm(base).foo != 0:
+      AllTransAwsm(base).foo = 0
+      returnTransitioned(base, s1)
     return RetUnhandled
   of GSig:
-    returnTransitioned(self, s211)
+    returnTransitioned(base, s211)
   of HSig:
-    returnTransitioned(self, s)
+    returnTransitioned(base, s)
   else:
-    returnSuper(self, s1)
+    returnSuper(base, s1)
 
-proc s2(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  case evt.sig:
+proc s2(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  case sig:
   of InitSig:
-    returnTransitioned(self, s211)
+    returnTransitioned(base, s211)
   of EntrySig:
-    inc self.entryCount
+    inc AllTransAwsm(base).entryCount
     return RetHandled
   of ExitSig:
-    inc self.exitCount
+    inc AllTransAwsm(base).exitCount
     return RetHandled
   of CSig:
-    returnTransitioned(self, s1)
+    returnTransitioned(base, s1)
   of FSig:
-    returnTransitioned(self, s11)
+    returnTransitioned(base, s11)
   of ISig:  # I [!me->foo] / me->foo = 1
-    if self.foo == 0:
-      self.foo = 1
+    if AllTransAwsm(base).foo == 0:
+      AllTransAwsm(base).foo = 1
       return RetHandled
     return RetUnhandled
   else:
-    returnSuper(self, s)
+    returnSuper(base, s)
 
-proc s21(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  case evt.sig:
+proc s21(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  case sig:
   of InitSig:
-    returnTransitioned(self, s211)
+    returnTransitioned(base, s211)
   of EntrySig:
-    inc self.entryCount
+    inc AllTransAwsm(base).entryCount
     return RetHandled
   of ExitSig:
-    inc self.exitCount
+    inc AllTransAwsm(base).exitCount
     return RetHandled
   of ASig:
-    returnTransitioned(self, s21)
+    returnTransitioned(base, s21)
   of BSig:
-    returnTransitioned(self, s211)
+    returnTransitioned(base, s211)
   of GSig:
-    returnTransitioned(self, s1)
+    returnTransitioned(base, s1)
   else:
-    returnSuper(self, s2)
+    returnSuper(base, s2)
 
-proc s211(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  case evt.sig:
+proc s211(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  case sig:
   of EntrySig:
-    inc self.entryCount
+    inc AllTransAwsm(base).entryCount
     return RetHandled
   of ExitSig:
-    inc self.exitCount
+    inc AllTransAwsm(base).exitCount
     return RetHandled
   of DSig:
-    returnTransitioned(self, s21)
+    returnTransitioned(base, s21)
   of HSig:
-    returnTransitioned(self, s)
+    returnTransitioned(base, s)
   else:
-    returnSuper(self, s21)
+    returnSuper(base, s21)

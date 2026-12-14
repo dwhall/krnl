@@ -12,9 +12,9 @@ type
   ## An EventHandler takes the concrete Actr subtype T it was written for.
   ## Must be declared before Actr, whose field instantiates it,
   ## or the compiler rejects every EventHandler[T] as an invalid type.
-  EventHandler[T: Actr] = proc(
-    self: var T, sig: Signal, val: EventValue
-  ): HandlerReturn {.nimcall, forbids: [PrivilegedModeEffect].}
+  EventHandler[T: Actr] = proc(self: var T, sig: Signal, val: EventValue): HandlerReturn {.
+    nimcall, forbids: [PrivilegedModeEffect]
+  .}
 
   ## An Actr is an active object with an event handler that processes events
   ## serialized in FIFO fashion in its event queue.  An Actr can emit events,
@@ -48,10 +48,7 @@ type
   ActrPriority* = 0 .. ((1 shl plat.nvicPriorityBits()) - 2)
 
 proc initActr*[T: Actr](
-    self: var T,
-    eventQueCap: int,
-    priority: ActrPriority,
-    handler: EventHandler[T],
+    self: var T, eventQueCap: int, priority: ActrPriority, handler: EventHandler[T]
 ) =
   ## Returns an Actr with an event queue allocated to the given length.
   ## The irqNmbr field is set when the Actr is registered with the kernel.

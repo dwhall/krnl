@@ -17,33 +17,37 @@ echo "s211: " & repr s211
 echo "top:  " & repr top
 
 test "States can test for state equality":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = top
   check a.currentHandler == top
 
 test "Handlers can access the subtype's custom fields":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.foo = 42
   a.currentHandler = s
   a.dispatch(IEvt)  # s: I [me->foo] / me->foo = 0
   check a.foo == 0
 
-type OtherAwsm = ref object of Awsm
+type OtherAwsm = object of Awsm
 
 test "A handler given the wrong Awsm subtype fails (when checks are on)":
-  var b = OtherAwsm()
-  b.initAwsm(s1)  # s1 is a handler for AllTransAwsm, not OtherAwsm
+  var b: OtherAwsm
+  b.initAwsm(4, 0.ActrPriority, s1)  # s1 is a handler for AllTransAwsm, not OtherAwsm
   expect ObjectConversionDefect:
     b.dispatch(AEvt)
 
 test "Initial transitions are taken from implicit 'initial' handler":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.init()
   check a.foo == 0
   check a.currentHandler == s211
 
 test "Initial transitions are taken from explicit 'initial' handler":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = initial
   a.init()
   check a.foo == 0
@@ -51,76 +55,87 @@ test "Initial transitions are taken from explicit 'initial' handler":
   check a.currentHandler == s211
 
 test "Initial transition enters every state from top down to the leaf":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.init()
   check a.exitCount == 0
   check a.entryCount == 4  # enter s, s2, s21, s211
 
-proc badInitTarget(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
+proc badInitTarget(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
   # Malformed: the initial transition targets s2, which is not a substate
-  case evt.sig:
+  case sig:
   of InitSig:
-    returnTransitioned(self, s2)
+    returnTransitioned(base, s2)
   else:
-    returnSuper(self, s)
+    returnSuper(base, s)
 
-proc badInitial(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  discard evt
-  returnTransitioned(self, badInitTarget)
+proc badInitial(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  returnTransitioned(base, badInitTarget)
 
 test "Initial transition to a non-substate fails instead of looping forever":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = badInitial
   expect AssertionDefect:
     a.init()
 
-proc guarded(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
+proc guarded(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
   # A guarded transition written without a case/else must not fall through
-  if evt.sig == ASig:
-    returnTransitioned(self, s1)
-  returnSuper(self, s)
+  if sig == ASig:
+    returnTransitioned(base, s1)
+  returnSuper(base, s)
 
 test "returnTransitioned returns from the handler":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = guarded
   a.dispatch(AEvt)
   check a.currentHandler == s11  # s1, then initial to s11
 
-proc unhandledA(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
+proc unhandledA(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
   # Returns RetUnhandled for A, as when a guard evaluates false
-  if evt.sig == ASig:
+  if sig == ASig:
     return RetUnhandled
-  returnSuper(self, s1)
+  returnSuper(base, s1)
 
 test "RetUnhandled passes the event to the superstate":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = unhandledA
   a.dispatch(AEvt)
   check a.currentHandler == s11  # s1 -A-> s1, initial to s11
 
 # A chain nested 7 deep (s, d1..d6), one deeper than MaxHandlerNestDepth
-proc d1(self: Awsm, evt: Event): HandlerReturn = returnSuper(self, s)
-proc d2(self: Awsm, evt: Event): HandlerReturn = returnSuper(self, d1)
-proc d3(self: Awsm, evt: Event): HandlerReturn = returnSuper(self, d2)
-proc d4(self: Awsm, evt: Event): HandlerReturn = returnSuper(self, d3)
-proc d5(self: Awsm, evt: Event): HandlerReturn = returnSuper(self, d4)
-proc d6(self: Awsm, evt: Event): HandlerReturn = returnSuper(self, d5)
-proc tooDeepInitial(base: Awsm, evt: Event): HandlerReturn =
-  declareSelf(base, AllTransAwsm)
-  returnTransitioned(self, d6)
+proc d1(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} = returnSuper(self, s)
+proc d2(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} = returnSuper(self, d1)
+proc d3(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} = returnSuper(self, d2)
+proc d4(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} = returnSuper(self, d3)
+proc d5(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} = returnSuper(self, d4)
+proc d6(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} = returnSuper(self, d5)
+proc tooDeepInitial(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
+    {.forbids: [PrivilegedModeEffect].} =
+  returnTransitioned(base, d6)
 
 test "Nesting deeper than MaxHandlerNestDepth fails instead of overflowing":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = tooDeepInitial
   expect AssertionDefect:
     a.init()
 
 test "Unhandled event remains in current state":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s
   a.entryCount = 0
   a.exitCount = 0
@@ -130,7 +145,8 @@ test "Unhandled event remains in current state":
   check a.currentHandler == s
 
 test "Handled event remains in current state":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s
   a.entryCount = 0
   a.exitCount = 0
@@ -140,7 +156,8 @@ test "Handled event remains in current state":
   check a.currentHandler == s
 
 test "Transition to same state should exit, re-enter and follow initial":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.entryCount = 0
   a.exitCount = 0
@@ -151,21 +168,24 @@ test "Transition to same state should exit, re-enter and follow initial":
   check a.currentHandler == s11
 
 test "This particular transition to same state does not change the awsm variable":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.foo = 42
   a.dispatch(AEvt)
   check a.foo == 42
 
 test "An event can cause a transition to super state":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.dispatch(DEvt)
   # from s1, D transitions to s, then initial transition to s11
   check a.currentHandler == s11
 
 test "Transition to super state should enter via initial transition":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.entryCount = 0
   a.exitCount = 0
@@ -174,13 +194,15 @@ test "Transition to super state should enter via initial transition":
   check a.entryCount == 2  # enter s1, s11
 
 test "Transition to sub state":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.dispatch(BEvt)
   check a.currentHandler == s11
 
 test "Transition to sub state should not exit the starting state":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.entryCount = 0
   a.exitCount = 0
@@ -189,27 +211,31 @@ test "Transition to sub state should not exit the starting state":
   check a.entryCount == 1  # enter s11
 
 test "Transition up two states":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s11
   a.dispatch(HEvt)
   # After transition to s, follow initial transition to s11
   check a.currentHandler == s11
 
 test "Transition up two states does not exit or re-enter the target":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s11
   a.dispatch(HEvt)
   check a.exitCount == 2   # exit s11, s1
   check a.entryCount == 2  # enter s1, s11 (via s's initial transition)
 
 test "Transition down two states":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s
   a.dispatch(EEvt)
   check a.currentHandler == s11
 
 test "Transition up one, down one":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s1
   a.entryCount = 0
   a.exitCount = 0
@@ -220,7 +246,8 @@ test "Transition up one, down one":
   check a.currentHandler == s211
 
 test "Transition up one, down one (reverse from other test)":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s2
   a.entryCount = 0
   a.exitCount = 0
@@ -231,7 +258,8 @@ test "Transition up one, down one (reverse from other test)":
   check a.currentHandler == s11
 
 test "Transition up two, down two":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s21
   a.dispatch(FEvt)
   check a.currentHandler == s11
@@ -239,14 +267,16 @@ test "Transition up two, down two":
 test "Indirect initial transitions are taken":
   # Indirect initial transitions occur when a transition target
   # has an initial transition, which must be processed.
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s211
   a.dispatch(GEvt)
   # G transitions to s1, which has an initial transition to s11
   check a.currentHandler == s11
 
 test "Indirect initial transitions are taken after transition to same state":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.currentHandler = s11
   a.entryCount = 0
   a.exitCount = 0
@@ -257,7 +287,8 @@ test "Indirect initial transitions are taken after transition to same state":
   check a.currentHandler == s11
 
 test "Sequential transitions from PSiCC2 Fig. 2.12":
-  var a = newAllTransAwsm()
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
   a.init()          # foo = 0; s2, then initial to s21, s211
   check a.currentHandler == s211
   check a.foo == 0
