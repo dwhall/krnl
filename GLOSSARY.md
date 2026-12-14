@@ -10,8 +10,10 @@ contradicting it.
 | bitflag   |       | A sequence of contiguous bits acting as individual boolean-like state
 | bitfield  |       | A sequence of configuous bits grouped for a specific representation
 | boot      | boot  | Earliest initialization needed for the bootloader
+| channel   | chnl  | One of a number of similar conduits, connection or peripherals
 | config[uration]   | cnfg | Data used to affect operation that requires a restart if changed (related: setting)
 | count     | cnt   | The quantitative number of a group of things (related: number, size)
+| informat'n| info  | Static, un-changing, long-lasting, durable data.
 | init      | init  | Initialization BEFORE and within initKrnl().
 | interface | intf  | An exported procedural interface
 | interrupt | irq   | An exception external to the ARM core

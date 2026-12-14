@@ -2,11 +2,11 @@
 
 ## Overview
 
-KRNL uses two vector tables: a **boot VT** in flash for the boot/init sequence,
-which includes bootloading, and an **application VT** in RAM that replaces it
-via a one-time VTOR write after all tasks have registered.
-The application VT uses compile-time-generated ISR stubs per slot
-to eliminate all runtime dispatch overhead.
+KRNL uses two vector tables: a **boot VT** in non-volatile, flash memory for
+the boot/init sequence, which includes bootloading, and an **application VT**
+in RAM that replaces it via a one-time VTOR write after all tasks have
+registered.  The application VT uses compile-time-generated ISR stubs per
+slot to eliminate all runtime dispatch overhead.
 
 ## Boot Vector Table
 
