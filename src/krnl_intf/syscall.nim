@@ -15,10 +15,11 @@ type
     SyscallSubscribe
     SyscallPostEvent
     SyscallPublishEvent
+    SyscallInitActrs
 
   SyscallArgs* = object
     case syscallId*: SyscallId
-    of SyscallInvalid:
+    of SyscallInvalid, SyscallInitActrs:
       discard
     of SyscallRegisterActr:
       actrAddr*: ptr Actr
@@ -40,7 +41,7 @@ type
   SyscallResult* = object
     case syscallId*: SyscallId
     of SyscallInvalid, SyscallRegisterActr, SyscallRegisterIrqHandler, SyscallSubscribe,
-        SyscallPostEvent, SyscallPublishEvent:
+        SyscallPostEvent, SyscallPublishEvent, SyscallInitActrs:
       discard
     of SyscallRegisterSignals:
       token*: SigPubToken
@@ -61,7 +62,8 @@ proc syscall(syscallArgs: ptr SyscallArgs): SyscallResult {.inline.} =
     """
     result
   else:
-    {.error: "syscall is only supported for ARM targets".}
+    # A no-op off target, so modules that issue syscalls still compile for the host tests
+    {.hint: "syscall is only supported for ARM targets; it does nothing here".}
 
 proc syscallRegisterActr*(actrAddr: ptr Actr) =
   ## Issues a syscall to register an actor with the kernel
@@ -91,4 +93,11 @@ proc syscallPostEvent*(actr: ptr Actr, event: Event) =
 
 proc syscallPublishEvent*(event: Event) =
   let args = SyscallArgs(syscallId: SyscallPublishEvent, event: event)
+  discard syscall(addr args)
+
+proc syscallInitActrs*() =
+  ## The krnl posts SigSysInit to every registered actr (once per boot).
+  ## The actrs run their init when the SVC returns, before this returns.
+  # TODO: sysinit with a value to assist sequencing inits
+  let args = SyscallArgs(syscallId: SyscallInitActrs)
   discard syscall(addr args)

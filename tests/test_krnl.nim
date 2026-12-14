@@ -13,3 +13,7 @@ test "initKrnl SHOULD accept a ptr Krnl":
   # linker-provided c_vectorTable, so it cannot run on the host
   var k: Krnl
   check compiles initKrnl(addr k)
+
+test "mainKrnl SHOULD compile for the host":
+  # Compile-only: it writes CONTROL and issues a syscall
+  check compiles mainKrnl()

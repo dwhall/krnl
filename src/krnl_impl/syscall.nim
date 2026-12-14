@@ -3,7 +3,9 @@
 ## KRNL: System call implementation and dispatcher
 ##
 
-{.used.} # we import this module, but don't call any of its procs directly.
+# We import this module, but don't call any of its procs directly.
+# The SVC handlers are reached through the vector table.
+{.used.}
 
 import armv7m/core
 import krnl
@@ -30,6 +32,8 @@ proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
       publishEvent(pargs.event)
     of SyscallPostEvent:
       postEvent(pargs.actrAddr2, pargs.event1)
+    of SyscallInitActrs:
+      initActrs()
     else:
       discard
 

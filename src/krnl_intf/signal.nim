@@ -18,6 +18,14 @@ type
     maxSig*: uint32
     kind*: SignalKind = SigShort
 
+const
+  # Bit 31 of a Signal holds its SignalKind; the kind splits bits 30..0
+  # into the namespace identity and the ordinal.
+  shortIdentMask = 0x7FFF_FF00'u32 # 23-bit identity
+  shortOrdMask = 0xFF'u32 # 8-bit ordinal
+  longIdentMask = 0x7FFF_FC00'u32 # 21-bit identity
+  longOrdMask = 0x3FF'u32 # 10-bit ordinal
+
 proc `==`*(a, b: Signal): bool {.borrow.}
 proc hash*(sig: Signal): Hash {.borrow.}
 
@@ -29,12 +37,12 @@ func Sig*(
   ## Composes a signal from the dotted namespace (case insensitive) and signal enum.
   when kind == SigShort:
     const
-      sigIdentMask = 0x7FFF_FF00'u32
-      sigOrdMask = 0xFF'u32
+      sigIdentMask = shortIdentMask
+      sigOrdMask = shortOrdMask
   else:
     const
-      sigIdentMask = 0x7FFF_FC00'u32
-      sigOrdMask = 0x3FF'u32
+      sigIdentMask = longIdentMask
+      sigOrdMask = longOrdMask
   assert sigOrd <= sigOrdMask, "sigOrd exceeds bitfield limit"
   assert dottedNames.count('.') == 2
   const
@@ -51,14 +59,34 @@ func Sig*(
   ## Composes a signal from the dotted namespace (case insensitive) and signal enum.
   # NOTE: sigOrd is not static
   let
-    sigIdentMask = if kind == SigShort: 0x7FFF_FF00'u32 else: 0x7FFF_FC00'u32
-    sigOrdMask = if kind == SigShort: 0xFF'u32 else: 0x3FF'u32
+    sigIdentMask = if kind == SigShort: shortIdentMask else: longIdentMask
+    sigOrdMask = if kind == SigShort: shortOrdMask else: longOrdMask
   assert sigOrd <= sigOrdMask, "sigOrd exceeds bitfield limit"
   assert dottedNames.count('.') == 2
   const nsHash = NS32(dottedNames)
   let sigIdent =
     (kind.uint32 shl 31) or (nsHash.uint32 and sigIdentMask) or (sigOrd and sigOrdMask)
   Signal(sigIdent)
+
+const
+  ## System signals
+  nsSysKrnlSig = "sys.krnl.sig"
+  ## The Awsm framework triggers a StateHandler with these
+  ## directly to traverse nested states; they are never published through the krnl.
+  ## The one exception: the krnl posts SigSysInit once to every actr when the
+  ## system starts (see mainKrnl); an Awsm's `dispatch` turns it into `init`.
+  SigSysEmpty* = Sig(nsSysKrnlSig, 0)
+  SigSysEntry* = Sig(nsSysKrnlSig, 1)
+  SigSysExit* = Sig(nsSysKrnlSig, 2)
+  SigSysInit* = Sig(nsSysKrnlSig, 3)
+
+func isSysSig*(sig: Signal): bool =
+  ## Returns true if `sig` is in the system signal namespace, of either 
+  ## SignalKind and any ordinal.
+  const nsHash = NS32(nsSysKrnlSig).uint32
+  let identMask =
+    if SignalKind(sig.uint32 shr 31) == SigShort: shortIdentMask else: longIdentMask
+  (sig.uint32 and identMask) == (nsHash and identMask)
 
 # TODO: await clarification on (dottednames, sig) vs (nsHash, sig)
 # converter toSignal*(sigTuple: SigSeries): Signal =

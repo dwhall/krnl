@@ -50,14 +50,6 @@ const
   ## Override at compile time, e.g. -d:MaxHandlerNestDepth=8
   MaxHandlerNestDepth {.intdefine.} = 6
 
-  ## System signals used by the Awsm framework to traverse nested states.
-  ## A StateHandler is triggered with these signals directly;
-  ## they are never posted or published through the krnl.
-  EmptySig* = Sig("krnl.awsm.sys", 0)
-  EntrySig* = Sig("krnl.awsm.sys", 1)
-  ExitSig* = Sig("krnl.awsm.sys", 2)
-  InitSig* = Sig("krnl.awsm.sys", 3)
-
 type HandlerPath = object
   ## A fixed-capacity path of handlers through the state hierarchy
   items: array[MaxHandlerNestDepth, StateHandler]
@@ -119,11 +111,11 @@ template trig(self: var Awsm, state: StateHandler, sig: Signal): HandlerReturn =
 
 template enter*(self: var Awsm, state: StateHandler): HandlerReturn =
   ## Triggers entry action in an Awsm
-  trig(self, state, EntrySig)
+  trig(self, state, SigSysEntry)
 
 template exit*(self: var Awsm, state: StateHandler): HandlerReturn =
   ## Triggers exit action in an Awsm
-  trig(self, state, ExitSig)
+  trig(self, state, SigSysExit)
 
 ####
 
@@ -131,17 +123,17 @@ proc followInitialTransitions(self: var Awsm, source: StateHandler): StateHandle
   ## Follows an initial transition chain if it exists.
   ## Returns the final target state after all initial transitions
   result = source
-  if RetTransitioned == self.trig(source, InitSig):
+  if RetTransitioned == self.trig(source, SigSysInit):
     var path: HandlerPath
     # Build path from initial transition target, up to source
     path.add(self.currentHandler) # initial transition target
-    discard trig(self, self.currentHandler, EmptySig)
+    discard trig(self, self.currentHandler, SigSysEmpty)
     while self.currentHandler != source:
       # top is its own superstate; reaching it means the walk would never end
       doAssert self.currentHandler != top,
         "Initial transition target is not a substate of its source state"
       path.add(self.currentHandler)
-      discard trig(self, self.currentHandler, EmptySig)
+      discard trig(self, self.currentHandler, SigSysEmpty)
     # Restore the initial transition target
     self.currentHandler = path[0]
     # Enter the states in the reverse order of the path (downward to target)
@@ -154,7 +146,7 @@ proc init*(self: var Awsm) =
   ## Execute the top-most and all subsequent initial transitions
   # Call the initial handler outside of assert so it runs even when
   # assertions are disabled (e.g. -d:danger)
-  let status = trig(self, self.currentHandler, InitSig)
+  let status = trig(self, self.currentHandler, SigSysInit)
   assert status == RetTransitioned
   let target = self.currentHandler
 
@@ -163,7 +155,7 @@ proc init*(self: var Awsm) =
   var state = target
   while state != top:
     path.add(state)
-    discard trig(self, state, EmptySig)
+    discard trig(self, state, SigSysEmpty)
     state = self.currentHandler
   for i in countdown(path.high, 0):
     discard enter(self, path[i])
@@ -180,7 +172,7 @@ proc findLCA(self: var Awsm, source, target: StateHandler): StateHandler =
   var state = target
   while state != top:
     targetPath.add(state)
-    discard trig(self, state, EmptySig)
+    discard trig(self, state, SigSysEmpty)
     state = self.currentHandler
 
   # Walk from source (inclusive) toward top; the first state that is
@@ -189,7 +181,7 @@ proc findLCA(self: var Awsm, source, target: StateHandler): StateHandler =
   while state != top:
     if state in targetPath:
       return state
-    discard trig(self, state, EmptySig)
+    discard trig(self, state, SigSysEmpty)
     state = self.currentHandler
 
   # No common ancestor below top
@@ -206,14 +198,14 @@ proc executeTransition(self: var Awsm, source, target: StateHandler) =
     return
 
   # Special case: transition to superstate (superstate is not exited or entered)
-  discard trig(self, source, EmptySig)
+  discard trig(self, source, SigSysEmpty)
   if self.currentHandler == target:
     discard exit(self, source)
     self.currentHandler = followInitialTransitions(self, target)
     return
 
   # Special case: transition to direct substate
-  discard trig(self, target, EmptySig)
+  discard trig(self, target, SigSysEmpty)
   if self.currentHandler == source:
     discard enter(self, target)
     self.currentHandler = followInitialTransitions(self, target)
@@ -225,8 +217,8 @@ proc executeTransition(self: var Awsm, source, target: StateHandler) =
   # Exit from source up to (not including) LCA
   var current = source
   while current != lca:
-    discard trig(self, current, ExitSig)
-    discard trig(self, current, EmptySig)
+    discard trig(self, current, SigSysExit)
+    discard trig(self, current, SigSysEmpty)
     current = self.currentHandler
 
   # Build entry path in reverse (from target up to LCA)
@@ -234,7 +226,7 @@ proc executeTransition(self: var Awsm, source, target: StateHandler) =
   var state = target
   while state != lca:
     entryPath.add(state)
-    discard trig(self, state, EmptySig)
+    discard trig(self, state, SigSysEmpty)
     state = self.currentHandler
 
   # Enter from LCA down to target
@@ -251,6 +243,13 @@ proc dispatch*(
   ## This is the Awsm's Actr eventHandler, so the krnl calls it for each event.
   ## Returns RetTransitioned if the event caused a transition,
   ## else what the handling (or ignoring) state returned.
+  ## SigSysInit from the krnl takes the topmost initial transition (see init),
+  ## so the initial handler MUST ignore other events (returnSuper to top)
+  ## and the Awsm MUST NOT be init'd before the krnl starts the actrs.
+  if sig == SigSysInit:
+    self.init()
+    return RetTransitioned
+
   let startState = self.currentHandler
 
   # Trace event upward
@@ -260,7 +259,7 @@ proc dispatch*(
     # An unhandled event (e.g. a guard evaluated false) continues upward
     # to the superstate, like an event the handler did not mention
     if status == RetUnhandled:
-      status = trig(self, source, EmptySig)
+      status = trig(self, source, SigSysEmpty)
     if status != RetSuper:
       break
     source = self.currentHandler
@@ -277,8 +276,8 @@ proc dispatch*(
   # Exit from starting state up to source state
   var state = startState
   while state != source:
-    discard trig(self, state, ExitSig)
-    discard trig(self, state, EmptySig) # Get superstate
+    discard trig(self, state, SigSysExit)
+    discard trig(self, state, SigSysEmpty) # Get superstate
     state = self.currentHandler
 
   executeTransition(self, source, target)

@@ -61,11 +61,21 @@ test "Initial transition enters every state from top down to the leaf":
   check a.exitCount == 0
   check a.entryCount == 4  # enter s, s2, s21, s211
 
+test "SigSysInit from the krnl takes the initial transitions, like init":
+  var a: AllTransAwsm
+  a.initAllTransAwsm()
+  a.foo = 42
+  check awsm.dispatch(a, SigSysInit, 0) == RetTransitioned
+  check a.foo == 0  # set by the initial handler
+  check a.currentHandler == s211
+  check a.exitCount == 0
+  check a.entryCount == 4  # enter s, s2, s21, s211
+
 proc badInitTarget(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   # Malformed: the initial transition targets s2, which is not a substate
   case sig:
-  of InitSig:
+  of SigSysInit:
     returnTransitioned(base, s2)
   else:
     returnSuper(base, s)

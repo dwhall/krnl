@@ -64,12 +64,12 @@ proc initAllTransAwsm*(self: var AllTransAwsm) =
 proc s(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   case sig:
-  of InitSig:
+  of SigSysInit:
     returnTransitioned(base, s11)
-  of EntrySig:
+  of SigSysEntry:
     inc AllTransAwsm(base).entryCount
     return RetHandled
-  of ExitSig:
+  of SigSysExit:
     inc AllTransAwsm(base).exitCount
     return RetHandled
   of ESig:
@@ -85,12 +85,12 @@ proc s(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
 proc s1(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   case sig:
-  of InitSig:
+  of SigSysInit:
     returnTransitioned(base, s11)
-  of EntrySig:
+  of SigSysEntry:
     inc AllTransAwsm(base).entryCount
     return RetHandled
-  of ExitSig:
+  of SigSysExit:
     inc AllTransAwsm(base).exitCount
     return RetHandled
   of ASig:
@@ -114,10 +114,10 @@ proc s1(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
 proc s11(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   case sig:
-  of EntrySig:
+  of SigSysEntry:
     inc AllTransAwsm(base).entryCount
     return RetHandled
-  of ExitSig:
+  of SigSysExit:
     inc AllTransAwsm(base).exitCount
     return RetHandled
   of DSig:  # D [me->foo] / me->foo = 0
@@ -135,12 +135,12 @@ proc s11(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
 proc s2(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   case sig:
-  of InitSig:
+  of SigSysInit:
     returnTransitioned(base, s211)
-  of EntrySig:
+  of SigSysEntry:
     inc AllTransAwsm(base).entryCount
     return RetHandled
-  of ExitSig:
+  of SigSysExit:
     inc AllTransAwsm(base).exitCount
     return RetHandled
   of CSig:
@@ -158,12 +158,12 @@ proc s2(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
 proc s21(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   case sig:
-  of InitSig:
+  of SigSysInit:
     returnTransitioned(base, s211)
-  of EntrySig:
+  of SigSysEntry:
     inc AllTransAwsm(base).entryCount
     return RetHandled
-  of ExitSig:
+  of SigSysExit:
     inc AllTransAwsm(base).exitCount
     return RetHandled
   of ASig:
@@ -178,10 +178,10 @@ proc s21(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
 proc s211(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
   case sig:
-  of EntrySig:
+  of SigSysEntry:
     inc AllTransAwsm(base).entryCount
     return RetHandled
-  of ExitSig:
+  of SigSysExit:
     inc AllTransAwsm(base).exitCount
     return RetHandled
   of DSig:

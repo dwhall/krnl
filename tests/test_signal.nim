@@ -26,5 +26,27 @@ test "sig argument SHOULD affect the signal value":
 test "A Signal compare to a uint32 SHOULD NOT compile":
   check not compiles(Sig("one.two.three", 6) == 6'u32)
 
+test "the system signals SHOULD be different from each other":
+  check SigSysEmpty != SigSysEntry
+  check SigSysEmpty != SigSysExit
+  check SigSysEmpty != SigSysInit
+  check SigSysEntry != SigSysExit
+  check SigSysEntry != SigSysInit
+  check SigSysExit != SigSysInit
+
+test "isSysSig SHOULD be true for the system signals of either kind":
+  check isSysSig(SigSysEmpty)
+  check isSysSig(SigSysEntry)
+  check isSysSig(SigSysExit)
+  check isSysSig(SigSysInit)
+  check isSysSig(Sig(nsSysKrnlSig, 255))
+  check isSysSig(Sig(nsSysKrnlSig, 0, SigLong))
+  check isSysSig(Sig(nsSysKrnlSig, 1023, SigLong))
+
+test "isSysSig SHOULD be false for signals in other namespaces":
+  check not isSysSig(Sig("one.two.three", 0))
+  check not isSysSig(Sig("one.two.three", 0, SigLong))
+  check not isSysSig(Sig("sys.krnl.awsm", 3))
+
 test "A Signal SHOULD NOT be assignable to a uint32":
   check not compiles((let u: uint32 = Sig("one.two.three", 6)))

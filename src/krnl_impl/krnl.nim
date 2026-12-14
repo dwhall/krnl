@@ -7,12 +7,13 @@ import std/[math, volatile]
 import armv7m/[core, nvic, scb, sig]
 import plat, proj, vectortable
 import actr, actr_set, signal_registry
-import ../krnl_intf/[effects, event, signal, namespace]
+import ../krnl_intf/[effects, event, signal, namespace, syscall]
 
 type Krnl* = object
   vectorTable: RamVectorTable
   sigRegistry: SignalRegistry
   actrRegistry: array[IrqNmbr, ptr Actr]
+  actrsSysInited: bool # set once SigSysInit has been posted to every actr
 
 # TODO: armabi module?
 type StackedFrame = object
@@ -143,7 +144,9 @@ proc dispatchReturnSvc*() {.noconv, asmNoStackFrame, tags: [PrivilegedModeEffect
     bx    lr
   """
 
-proc dispatchIsrBody(ctx: ptr DispatchFrame, irqNmbr: IrqNmbr) {.noconv, tags: [PrivilegedModeEffect].} =
+proc dispatchIsrBody(
+    ctx: ptr DispatchFrame, irqNmbr: IrqNmbr
+) {.noconv, tags: [PrivilegedModeEffect].} =
   ## Pops the actr's next event from its queue and fills in ctx so that
   ## dispatchIsr's exception return calls the actr's eventHandler
   ## with the event and then returns into dispatchReturn.
@@ -263,6 +266,27 @@ proc postEvent*(actr: ptr Actr, e: sink Event) {.tags: [PrivilegedModeEffect].} 
   ## NOTE: The caller MUST be in privileged mode
   actr[].addEvent(e)
   sig.SIG.STIR.INTID(actr[].irqNmbr.uint32)
+
+proc initActrs*() {.tags: [PrivilegedModeEffect].} =
+  ## Posts SigSysInit to every registered actr; only the first call does anything.
+  ## Called from the SVC handler (see mainKrnl), so no actr runs until the
+  ## SVC returns; the actrs then tail-chain in priority order, most urgent first.
+  if k.actrsSysInited:
+    return
+  k.actrsSysInited = true
+  for actr in k.actrRegistry:
+    if actr != nil:
+      postEvent(actr, Event(sig: SigSysInit))
+
+proc mainKrnl*() {.tags: [PrivilegedModeEffect].} =
+  ## Ends system init: call it last from main, after every actr is registered.
+  ## Drops the core's Thread mode to unprivileged, so every eventHandler runs
+  ## unprivileged, then inits the actrs: each gets SigSysInit, most urgent first,
+  ## before this returns.
+  # Unprivileged code can't mask interrupts, so the actrs are pended
+  # in one syscall rather than by posting to each from here.
+  exitPrivilegedMode()
+  syscallInitActrs()
 
 proc publishEvent*(evnt: Event) =
   ## Copies `evnt` to every actr subscribed to the event's signal and schedules
