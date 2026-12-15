@@ -87,10 +87,6 @@ func currentHandler*(self: Awsm): StateHandler {.inline.} =
   ## The Awsm's current state (read-only outside this module)
   self.currentHandler
 
-proc setHandler(self: var Awsm, handler: StateHandler) {.inline.} =
-  ## Private setter used by the exported templates
-  self.currentHandler = handler
-
 proc top*(
     self: var Awsm, sig: Signal, val: EventValue
 ): HandlerReturn {.nimcall, forbids: [PrivilegedModeEffect].} =
@@ -102,12 +98,12 @@ proc top*(
 
 template returnTransitioned*(self: var Awsm, nextHandler: StateHandler) =
   ## Sets the transition target and returns "RetTransitioned" from the handler
-  setHandler(self, nextHandler)
+  self.currentHandler = nextHandler
   return RetTransitioned
 
 template returnSuper*(self: var Awsm, superHandler: StateHandler) =
   ## Sets the superstate and returns "RetSuper" from the handler
-  setHandler(self, superHandler)
+  self.currentHandler = superHandler
   return RetSuper
 
 template trig(self: var Awsm, state: StateHandler, sig: Signal): HandlerReturn =
