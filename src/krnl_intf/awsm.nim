@@ -15,6 +15,19 @@
 import proj
 import actr, effects, signal
 
+# Re-export what initAwsm and every StateHandler need, so a module
+# that implements an Awsm need only import awsm.
+# All of signal: handlers compare Signals and match on the SigSys* constants.
+export signal
+export ActrPriority, EventValue, HandlerReturn, PrivilegedModeEffect
+
+const
+  ## The maximum nesting depth of state handlers (not counting top).
+  ## Transition paths are fixed-size arrays of this length, so that
+  ## no transition allocates heap memory.
+  ## Override at compile time, e.g. -d:MaxHandlerNestDepth=8
+  MaxHandlerNestDepth {.intdefine.} = 6
+
 type
   ## An Awsm is an Actr With a State Machine.  Its Actr eventHandler is
   ## `dispatch`, which runs each event through the current state's handler
@@ -43,17 +56,9 @@ type
     nimcall, forbids: [PrivilegedModeEffect]
   .}
 
-const
-  ## The maximum nesting depth of state handlers (not counting top).
-  ## Transition paths are fixed-size arrays of this length, so that
-  ## no transition allocates heap memory.
-  ## Override at compile time, e.g. -d:MaxHandlerNestDepth=8
-  MaxHandlerNestDepth {.intdefine.} = 6
-
-type HandlerPath = object
-  ## A fixed-capacity path of handlers through the state hierarchy
-  items: array[MaxHandlerNestDepth, StateHandler]
-  len: int
+  HandlerPath = object ## A fixed-capacity path of handlers through the state hierarchy
+    items: array[MaxHandlerNestDepth, StateHandler]
+    len: int
 
 func add(path: var HandlerPath, handler: StateHandler) =
   doAssert path.len < MaxHandlerNestDepth,

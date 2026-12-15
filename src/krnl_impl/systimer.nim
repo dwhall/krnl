@@ -15,7 +15,7 @@ import proj
 import krnl
 import ../krnl_intf/[effects, event, signal]
 
-const nsSysTimer = "dwh.krnl.systimer"
+const nsSysTimer = "sys.krnl.timer"
 
 type
   SysTick* = uint64
