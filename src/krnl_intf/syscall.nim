@@ -16,6 +16,9 @@ type
     SyscallPostEvent
     SyscallPublishEvent
     SyscallInitActrs
+    SyscallAllocMsg
+    SyscallPostMsg
+    SyscallFreeMsg
 
   SyscallArgs* = object
     case syscallId*: SyscallId
@@ -23,6 +26,7 @@ type
       discard
     of SyscallRegisterActr:
       actrAddr*: ptr Actr
+      actrName*: ActrName
     of SyscallRegisterSignals:
       nsHash*: NamespaceHash32
       maxSig*: uint32
@@ -37,14 +41,24 @@ type
     of SyscallPostEvent:
       actrAddr2*: ptr Actr
       event1*: Event
+    of SyscallAllocMsg:
+      msgSz*: int
+    of SyscallPostMsg:
+      dst*: ActrName
+      msg*: uint32
+    of SyscallFreeMsg:
+      msg1*: uint32
 
   SyscallResult* = object
     case syscallId*: SyscallId
     of SyscallInvalid, SyscallRegisterActr, SyscallRegisterIrqHandler, SyscallSubscribe,
-        SyscallPostEvent, SyscallPublishEvent, SyscallInitActrs:
+        SyscallPostEvent, SyscallPublishEvent, SyscallInitActrs, SyscallPostMsg,
+        SyscallFreeMsg:
       discard
     of SyscallRegisterSignals:
       token*: SigPubToken
+    of SyscallAllocMsg:
+      msg*: uint32
 
 proc syscall(syscallArgs: ptr SyscallArgs): SyscallResult {.inline.} =
   ## Issues an SVC with R0 = ptr to SyscallArgs, R1 = ptr to result.
@@ -65,9 +79,12 @@ proc syscall(syscallArgs: ptr SyscallArgs): SyscallResult {.inline.} =
     # A no-op off target, so modules that issue syscalls still compile for the host tests
     {.hint: "syscall is only supported for ARM targets; it does nothing here".}
 
-proc syscallRegisterActr*(actrAddr: ptr Actr) =
-  ## Issues a syscall to register an actor with the kernel
-  let args = SyscallArgs(syscallId: SyscallRegisterActr, actrAddr: actrAddr)
+proc syscallRegisterActr*(actrAddr: ptr Actr, name = NoActrName) =
+  ## Issues a syscall to register an actor with the kernel.
+  ## Give a `name` (see actrName) if the actr receives messages;
+  ## the kernel rejects a name that is already registered.
+  let args =
+    SyscallArgs(syscallId: SyscallRegisterActr, actrAddr: actrAddr, actrName: name)
   discard syscall(addr args)
 
 proc syscallRegisterSignals*(dottedNames: static string, maxSig: uint32): SigPubToken =
@@ -100,4 +117,23 @@ proc syscallInitActrs*() =
   ## The actrs run their init when the SVC returns, before this returns.
   # TODO: sysinit with a value to assist sequencing inits
   let args = SyscallArgs(syscallId: SyscallInitActrs)
+  discard syscall(addr args)
+
+# The message syscalls deal in raw handles; use krnl_intf/msgrouter instead,
+# whose MsgHandle owns the message and frees it when dropped.
+
+proc syscallAllocMsg*(msgSz: int): uint32 =
+  ## The kernel takes a block of at least `msgSz` bytes from its message pools
+  ## and returns the handle that names it.
+  let args = SyscallArgs(syscallId: SyscallAllocMsg, msgSz: msgSz)
+  syscall(addr args).msg
+
+proc syscallPostMsg*(dst: ActrName, msg: uint32) =
+  ## The kernel posts SigSysMsgRcvd, with `msg` as its value, to the actr named `dst`
+  let args = SyscallArgs(syscallId: SyscallPostMsg, dst: dst, msg: msg)
+  discard syscall(addr args)
+
+proc syscallFreeMsg*(msg: uint32) =
+  ## The kernel returns the message's block to its pool
+  let args = SyscallArgs(syscallId: SyscallFreeMsg, msg1: msg)
   discard syscall(addr args)

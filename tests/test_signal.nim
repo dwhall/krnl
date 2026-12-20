@@ -33,12 +33,14 @@ test "the system signals SHOULD be different from each other":
   check SigSysEntry != SigSysExit
   check SigSysEntry != SigSysInit
   check SigSysExit != SigSysInit
+  check SigSysInit != SigSysMsgRcvd
 
 test "isSysSig SHOULD be true for the system signals of either kind":
   check isSysSig(SigSysEmpty)
   check isSysSig(SigSysEntry)
   check isSysSig(SigSysExit)
   check isSysSig(SigSysInit)
+  check isSysSig(SigSysMsgRcvd)
   check isSysSig(Sig(nsSysKrnlSig, 255))
   check isSysSig(Sig(nsSysKrnlSig, 0, SigLong))
   check isSysSig(Sig(nsSysKrnlSig, 1023, SigLong))

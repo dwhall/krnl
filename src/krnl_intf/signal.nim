@@ -73,12 +73,15 @@ const
   nsSysKrnlSig = "sys.krnl.sig"
   ## The Awsm framework triggers a StateHandler with these
   ## directly to traverse nested states; they are never published through the krnl.
-  ## The one exception: the krnl posts SigSysInit once to every actr when the
+  ## The exceptions: the krnl posts SigSysInit once to every actr when the
   ## system starts (see mainKrnl); an Awsm's `dispatch` turns it into `init`.
+  ## The krnl posts SigSysMsgRcvd to deliver a message; the event's value
+  ## is the message's handle (see krnl_intf/msgrouter).
   SigSysEmpty* = Sig(nsSysKrnlSig, 0)
   SigSysEntry* = Sig(nsSysKrnlSig, 1)
   SigSysExit* = Sig(nsSysKrnlSig, 2)
   SigSysInit* = Sig(nsSysKrnlSig, 3)
+  SigSysMsgRcvd* = Sig(nsSysKrnlSig, 4)
 
 func isSysSig*(sig: Signal): bool =
   ## Returns true if `sig` is in the system signal namespace, of either 

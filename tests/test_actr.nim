@@ -44,3 +44,18 @@ test "SHOULD be able to pop an event":
   discard a.popEvent()
   let e = a.popEvent()
   check e.val == 991
+
+test "actrName SHOULD hash a dotted name at compile time":
+  const name = actrName"app.led.led"
+  check name == ActrName(NS32"app.led.led".uint32)
+  check name != NoActrName
+
+test "actrName SHOULD require three dotted names":
+  check not compiles(actrName"app.led")
+
+test "an Actr SHOULD have no name until it is registered":
+  var a: Actr
+  a.initActr(3, 5.ActrPriority, nil)
+  check a.name == NoActrName
+  a.name = actrName"app.led.led"
+  check a.name == actrName"app.led.led"

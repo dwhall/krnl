@@ -17,10 +17,11 @@ static:
 type NamespaceHash32* = distinct uint32
 
 proc `==`*(left, right: NamespaceHash32): bool {.borrow.}
-proc hash*(nsHash: NamespaceHash32): Hash {.borrow.}
+#proc hash*(nsHash: NamespaceHash32): Hash {.borrow.}
 
 func NS64(dottedNames: static string): Hash {.compileTime.} =
-  ## A compile-time hash of a dotted namespace (case insensitive)
+  ## A compile-time hash of a dotted namespace.
+  ## Case sensitivity is determined by the proj.namespaceIgnoreCase() setting.
   for name in dottedNames.split('.'):
     when proj.namespaceIgnoreCase():
       result = result !& hashIgnoreCase(name)
@@ -28,7 +29,8 @@ func NS64(dottedNames: static string): Hash {.compileTime.} =
       result = result !& hash(name)
 
 func NS32*(dottedNames: static string): NamespaceHash32 {.compileTime.} =
-  ## A compile-time hash of a dotted namespace (case insensitive)
+  ## A compile-time hash of a dotted namespace.
+  ## Case sensitivity is determined by the proj.namespaceIgnoreCase() setting.
   ## This func is intended for use as a string-prefix operator:
   ##    NS32"domain.package.module"
   NamespaceHash32(NS64(dottedNames).uint32)

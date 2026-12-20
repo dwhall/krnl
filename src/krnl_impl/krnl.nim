@@ -6,7 +6,7 @@
 import std/[math, volatile]
 import armv7m/[core, nvic, scb, sig]
 import plat, proj, vectortable
-import actr, actr_set, signal_registry
+import actr, actr_set, msgrouter, signal_registry
 import ../krnl_intf/[effects, event, signal, namespace, syscall]
 
 type Krnl* = object
@@ -57,6 +57,7 @@ proc initKrnl*(self: ptr Krnl) {.tags: [PrivilegedModeEffect].} =
   ## This is called before switchToRamVectorTable()
   k = self # this should be the ONLY place where k is set
   k.vectorTable = c_vectorTable
+  initMsgPools()
   # A dispatchIsr that preempts another dispatchIsr enters Thread mode
   # while that one is still active (see Actr dispatch)
   SCB.CCR.read().NONBASETHRDENA(1).write()
@@ -156,7 +157,11 @@ proc dispatchIsrBody(
   assert (ctx.excReturn and 0x4'u32) == 0, "dispatchIsr interrupted a PSP context"
   assert k.actrRegistry[irqNmbr] != nil, "Actr not registered"
   let actr = k.actrRegistry[irqNmbr]
-  let evnt = actr[].popEvent()
+  var evnt = actr[].popEvent()
+  if evnt.sig == SigSysMsgRcvd and not isLive(evnt.val.uint32):
+    # Drop the message but still run the handler, with an event it ignores
+    recordMsgErr(MsgErrStaleHandle)
+    evnt = Event(sig: SigSysEmpty)
   ctx.frame.r0 = cast[uint32](actr)
   ctx.frame.r1 = evnt.sig.uint32
   ctx.frame.r2 = evnt.val
@@ -214,10 +219,23 @@ proc registerIrqHandler*(irqNmbr: IrqNmbr, irqHandler: IrqHandler) =
   setNvicPriority(irqNmbr, deviceIrqPriority)
   enableIrq(irqNmbr)
 
-proc registerActr*(actr: ptr Actr) =
+proc findActr(name: ActrName): ptr Actr =
+  ## The registered actr named `name`, or nil
+  if name != NoActrName:
+    for actr in k.actrRegistry:
+      if actr != nil and actr[].name == name:
+        return actr
+
+proc registerActr*(actr: ptr Actr, name: ActrName) =
   ## Register the actor with the kernel, give it an interrupt slot
   ## so it may be activated by pending an interrupt.
+  ## A named actr may receive messages; each name may be registered once.
   assert actr != nil
+  if findActr(name) != nil:
+    # TODO: ERROR: duplicate actr name
+    assert false, "Duplicate actr name"
+    return
+  actr[].name = name
   let findResult = k.vectorTable.findIrqHandler(default_Handler)
   if findResult < 0:
     # TODO: ERROR: too many actors, not enough interrupt slots
@@ -266,6 +284,20 @@ proc postEvent*(actr: ptr Actr, e: sink Event) {.tags: [PrivilegedModeEffect].} 
   ## NOTE: The caller MUST be in privileged mode
   actr[].addEvent(e)
   sig.SIG.STIR.INTID(actr[].irqNmbr.uint32)
+
+proc postMsg*(dst: ActrName, msg: uint32) {.tags: [PrivilegedModeEffect].} =
+  ## Delivers a message, fire-and-forget: posts SigSysMsgRcvd, with the
+  ## message's handle as its value, to the actr named `dst`.
+  ## A message that cannot be delivered is dropped and its error is counted.
+  if not isLive(msg):
+    recordMsgErr(MsgErrStaleHandle) # not this caller's block to free
+    return
+  let actr = findActr(dst)
+  if actr == nil:
+    recordMsgErr(MsgErrNoReceiver)
+    freeMsg(msg)
+    return
+  postEvent(actr, Event(sig: SigSysMsgRcvd, val: EventValue(msg)))
 
 proc initActrs*() {.tags: [PrivilegedModeEffect].} =
   ## Posts SigSysInit to every registered actr; only the first call does anything.

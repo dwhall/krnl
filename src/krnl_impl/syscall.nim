@@ -8,7 +8,7 @@
 {.used.}
 
 import armv7m/core
-import krnl
+import krnl, msgrouter
 import ../krnl_intf/[effects, syscall]
 
 type StackedFrame = object
@@ -21,7 +21,7 @@ proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
     result.syscallId = pargs.syscallId
     case result.syscallId
     of SyscallRegisterActr:
-      registerActr(pargs.actrAddr)
+      registerActr(pargs.actrAddr, pargs.actrName)
     of SyscallRegisterSignals:
       result.token = registerSignals(pargs.nsHash, pargs.maxSig)
     of SyscallRegisterIrqHandler:
@@ -34,6 +34,12 @@ proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
       postEvent(pargs.actrAddr2, pargs.event1)
     of SyscallInitActrs:
       initActrs()
+    of SyscallAllocMsg:
+      result.msg = allocMsg(pargs.msgSz)
+    of SyscallPostMsg:
+      postMsg(pargs.dst, pargs.msg)
+    of SyscallFreeMsg:
+      freeMsg(pargs.msg1)
     else:
       discard
 

@@ -3,10 +3,10 @@
 ## KRNL Actr operations
 ##
 
-import std/deques
+import std/[deques, strutils]
 import armv7m/core
 import plat, proj
-import ../krnl_intf/[effects, event, signal]
+import ../krnl_intf/[effects, event, namespace, signal]
 
 type
   ## An EventHandler takes the concrete Actr subtype T it was written for.
@@ -31,6 +31,12 @@ type
     # children: seq[Actr] # TODO: future work
     irqNmbr: IrqNmbr
     priority: ActrPriority
+    name: ActrName
+
+  ## An ActrName identifies an actr by the hash of "<package>.<module>.<name>",
+  ## the same way a Signal is identified, so code that never sees an actr's
+  ## address can still send it messages.
+  ActrName* = distinct uint32
 
   ## Every EventHandler returns a HandlerReturn code to indicate
   ## how the event was processed.
@@ -46,6 +52,16 @@ type
   ## 0 is the lowest priority.  The NVIC has 2^nvicPriorityBits levels;
   ## the most urgent level is reserved for device ISRs, leaving the rest for actrs.
   ActrPriority* = 0 .. ((1 shl plat.nvicPriorityBits()) - 2)
+
+const NoActrName* = ActrName(0) ## The name of an actr that receives no messages
+
+proc `==`*(a, b: ActrName): bool {.borrow.}
+
+func actrName*(dottedNames: static string): ActrName {.compileTime.} =
+  ## Hashes "<package>.<module>.<name>" into an ActrName at compile time
+  assert dottedNames.count('.') == 2, "an actr name is <package>.<module>.<name>"
+  result = ActrName(NS32(dottedNames).uint32)
+  assert result != NoActrName, "pick another name; this one hashes to 0"
 
 proc initActr*[T: Actr](
     self: var T, eventQueCap: int, priority: ActrPriority, handler: EventHandler[T]
@@ -73,6 +89,12 @@ func irqNmbr*(self: Actr): IrqNmbr =
 
 func `irqNmbr=`*(self: var Actr, nmbr: IrqNmbr) =
   self.irqNmbr = nmbr
+
+func name*(self: Actr): ActrName =
+  self.name
+
+func `name=`*(self: var Actr, name: ActrName) =
+  self.name = name
 
 func popEvent*(self: var Actr): Event =
   ## Pops the next event from the actr's event queue

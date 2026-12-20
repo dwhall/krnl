@@ -12,6 +12,7 @@ task test, "run unit tests":
   const compileFailTests = [
     ("tests/actr_copy_prevent.nim", "'=copy' is not available for type <Actr>"),
     ("tests/awsm_copy_prevent.nim", "'=copy' is not available for type <Awsm>"),
+    ("tests/msghandle_copy_prevent.nim", "'=copy' is not available for type <MsgHandle>"),
   ]
   for (testFile, expectedErr) in compileFailTests:
     echo "COMPILE-FAIL TEST: ", testFile
