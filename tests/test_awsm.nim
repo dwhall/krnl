@@ -34,7 +34,7 @@ type OtherAwsm = object of Awsm
 
 test "A handler given the wrong Awsm subtype fails (when checks are on)":
   var b: OtherAwsm
-  b.initAwsm(4, 0.ActrPriority, s1)  # s1 is a handler for AllTransAwsm, not OtherAwsm
+  b.initAwsm("app.test.other", 4, 0.ActrPriority, s1)  # s1 is a handler for AllTransAwsm, not OtherAwsm
   expect ObjectConversionDefect:
     b.dispatch(AEvt)
 

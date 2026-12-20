@@ -21,4 +21,4 @@ test "mainKrnl SHOULD compile for the host":
 
 test "postMsg SHOULD compile for the host":
   # Compile-only: it reads the actr registry and pends an IRQ
-  check compiles postMsg(actrName"app.led.led", 0)
+  check compiles postMsg(NoActrName, 0)

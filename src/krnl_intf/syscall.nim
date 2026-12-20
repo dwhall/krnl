@@ -26,7 +26,6 @@ type
       discard
     of SyscallRegisterActr:
       actrAddr*: ptr Actr
-      actrName*: ActrName
     of SyscallRegisterSignals:
       nsHash*: NamespaceHash32
       maxSig*: uint32
@@ -79,12 +78,10 @@ proc syscall(syscallArgs: ptr SyscallArgs): SyscallResult {.inline.} =
     # A no-op off target, so modules that issue syscalls still compile for the host tests
     {.hint: "syscall is only supported for ARM targets; it does nothing here".}
 
-proc syscallRegisterActr*(actrAddr: ptr Actr, name = NoActrName) =
+proc syscallRegisterActr*(actrAddr: ptr Actr) =
   ## Issues a syscall to register an actor with the kernel.
-  ## Give a `name` (see actrName) if the actr receives messages;
-  ## the kernel rejects a name that is already registered.
-  let args =
-    SyscallArgs(syscallId: SyscallRegisterActr, actrAddr: actrAddr, actrName: name)
+  ## The kernel rejects an actr whose name is already registered.
+  let args = SyscallArgs(syscallId: SyscallRegisterActr, actrAddr: actrAddr)
   discard syscall(addr args)
 
 proc syscallRegisterSignals*(dottedNames: static string, maxSig: uint32): SigPubToken =

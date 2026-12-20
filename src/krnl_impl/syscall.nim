@@ -21,7 +21,7 @@ proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
     result.syscallId = pargs.syscallId
     case result.syscallId
     of SyscallRegisterActr:
-      registerActr(pargs.actrAddr, pargs.actrName)
+      registerActr(pargs.actrAddr)
     of SyscallRegisterSignals:
       result.token = registerSignals(pargs.nsHash, pargs.maxSig)
     of SyscallRegisterIrqHandler:

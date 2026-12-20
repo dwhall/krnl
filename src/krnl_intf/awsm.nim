@@ -285,11 +285,15 @@ proc dispatch*(
   RetTransitioned
 
 proc initAwsm*(
-    self: var Awsm, evntQueLen: int, priority: ActrPriority, initial: StateHandler
+    self: var Awsm,
+    dottedName: static string,
+    evntQueLen: int,
+    priority: ActrPriority,
+    initial: StateHandler,
 ) =
   ## Initializes the Awsm's Actr part with `dispatch` as its eventHandler
   ## and sets the initial handler.  Call init() to take the initial transition.
-  initActr(self, evntQueLen, priority, dispatch)
+  initActr(self, dottedName, evntQueLen, priority, dispatch)
   self.currentHandler = initial
 
 proc `=copy`(

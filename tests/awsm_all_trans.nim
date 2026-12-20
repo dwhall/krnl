@@ -59,7 +59,7 @@ proc initial(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
   returnTransitioned(base, s2)
 
 proc initAllTransAwsm*(self: var AllTransAwsm) =
-  self.initAwsm(4, 0.ActrPriority, initial)
+  self.initAwsm("app.test.allTrans", 4, 0.ActrPriority, initial)
 
 proc s(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =

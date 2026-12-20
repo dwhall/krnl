@@ -29,9 +29,9 @@ type
     eventHandler: EventHandler[Actr]
     eventQueue: Deque[Event]
     # children: seq[Actr] # TODO: future work
+    name: ActrName
     irqNmbr: IrqNmbr
     priority: ActrPriority
-    name: ActrName
 
   ## An ActrName identifies an actr by the hash of "<package>.<module>.<name>",
   ## the same way a Signal is identified, so code that never sees an actr's
@@ -57,22 +57,29 @@ const NoActrName* = ActrName(0) ## The name of an actr that receives no messages
 
 proc `==`*(a, b: ActrName): bool {.borrow.}
 
-func actrName*(dottedNames: static string): ActrName {.compileTime.} =
-  ## Hashes "<package>.<module>.<name>" into an ActrName at compile time
-  assert dottedNames.count('.') == 2, "an actr name is <package>.<module>.<name>"
-  result = ActrName(NS32(dottedNames).uint32)
-  assert result != NoActrName, "pick another name; this one hashes to 0"
-
 proc initActr*[T: Actr](
-    self: var T, eventQueCap: int, priority: ActrPriority, handler: EventHandler[T]
+    self: var T,
+    dottedName: static string,
+    eventQueCap: int,
+    priority: ActrPriority,
+    handler: EventHandler[T],
 ) =
-  ## Returns an Actr with an event queue allocated to the given length.
+  ## Returns the named Actr with an event queue allocated to the given length.
   ## The irqNmbr field is set when the Actr is registered with the kernel.
   ## Casting the handler to EventHandler[Actr] is safe because
   ## a var T is passed as a pointer and T's Actr part is at offset 0.
   self.eventQueue = initDeque[Event](eventQueCap)
   self.priority = priority
   self.eventHandler = cast[EventHandler[Actr]](handler)
+  ## Hashes "<package>.<module>.<name>" into an ActrName and validates it at compile time
+  static:
+    assert dottedName.count('.') == 2, "an actr name is <package>.<module>.<name>"
+  # Compare the raw hash: a generic resolves `==` where it is instantiated,
+  # and ActrName's borrowed `==` may not be visible there
+  const hash = NS32(dottedName).uint32
+  static:
+    assert hash != NoActrName.uint32, "pick another name; this one hashes to 0"
+  self.name = ActrName(hash)
 
 proc `=copy`(
   dst: var Actr, src: Actr
@@ -92,9 +99,6 @@ func `irqNmbr=`*(self: var Actr, nmbr: IrqNmbr) =
 
 func name*(self: Actr): ActrName =
   self.name
-
-func `name=`*(self: var Actr, name: ActrName) =
-  self.name = name
 
 func popEvent*(self: var Actr): Event =
   ## Pops the next event from the actr's event queue

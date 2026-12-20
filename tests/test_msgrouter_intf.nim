@@ -1,8 +1,9 @@
 ## Copyright 2026 Dean Hall See LICENSE for details
 
 import unittest2
-import actr, effects, proj
+import actr, effects, namespace, proj
 import ../src/krnl_impl/msgrouter
+from ../src/krnl_impl/actr as actrImpl import name # not exported by the intf
 
 # module under test:
 include ../src/krnl_intf/msgrouter # to reach MsgHandle.raw
@@ -22,7 +23,8 @@ type
     of LedSetColor:
       rgb: array[3, uint8]
 
-const ledActrName = actrName"app.led.led"
+# The name initActr gives the LED actr; see the last test
+const ledActrName = ActrName(NS32"app.led.led".uint32)
 
 proc sendSetBlinkRate(rate: uint16) =
   ## A function in the LED actr's _intf module
@@ -50,7 +52,7 @@ proc ledHandler(
 test "a sender and a receiver SHOULD compile":
   var led: Actr
   check compiles(sendSetBlinkRate(5))
-  check compiles(led.initActr(4, 1.ActrPriority, ledHandler))
+  check compiles(led.initActr("app.led.led", 4, 1.ActrPriority, ledHandler))
 
 test "allocMsg SHOULD reject a message that is not plain data":
   check not compiles(allocMsg(seq[int]))
@@ -79,3 +81,8 @@ test "a moved-from MsgHandle SHOULD own nothing":
   let b = move a
   check a.raw == 0
   check b.raw == 7
+
+test "the sender SHOULD name the receiver as initActr does":
+  var led: Actr
+  led.initActr("app.led.led", 4, 1.ActrPriority, ledHandler)
+  check led.name == ledActrName

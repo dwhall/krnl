@@ -35,7 +35,7 @@ import proj
 import actr, signal, syscall
 import ../krnl_impl/msgrouter
 
-export ActrName, MsgErr, SigSysMsgRcvd, actrName, msgErrCnt, msgPoolMaxUsed
+export ActrName, MsgErr, SigSysMsgRcvd, msgErrCnt, msgPoolMaxUsed
 
 type
   ## A MsgHandle both names a message and owns it.  It only moves, so the

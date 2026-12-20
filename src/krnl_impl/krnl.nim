@@ -226,16 +226,15 @@ proc findActr(name: ActrName): ptr Actr =
       if actr != nil and actr[].name == name:
         return actr
 
-proc registerActr*(actr: ptr Actr, name: ActrName) =
+proc registerActr*(actr: ptr Actr) =
   ## Register the actor with the kernel, give it an interrupt slot
   ## so it may be activated by pending an interrupt.
-  ## A named actr may receive messages; each name may be registered once.
+  ## Each actr name may be registered once.
   assert actr != nil
-  if findActr(name) != nil:
+  if findActr(actr[].name) != nil:
     # TODO: ERROR: duplicate actr name
     assert false, "Duplicate actr name"
     return
-  actr[].name = name
   let findResult = k.vectorTable.findIrqHandler(default_Handler)
   if findResult < 0:
     # TODO: ERROR: too many actors, not enough interrupt slots

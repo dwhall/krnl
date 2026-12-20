@@ -9,7 +9,7 @@ include ../src/krnl_impl/actr # not krnl_intf/actr
 
 proc copyActr() =
   var a: Actr
-  a.initActr(3, 5.ActrPriority, nil)
+  a.initActr("app.test.a", 3, 5.ActrPriority, nil)
   let b = a # a is read again below, so this is a copy, not a move
   discard a.priority
   discard b.priority

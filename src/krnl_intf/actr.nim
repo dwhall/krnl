@@ -6,4 +6,4 @@
 ##
 
 import ../krnl_impl/actr
-export Actr, ActrName, ActrPriority, HandlerReturn, NoActrName, `==`, actrName, initActr
+export Actr, ActrName, ActrPriority, HandlerReturn, NoActrName, `==`, initActr
