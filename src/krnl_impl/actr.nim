@@ -13,7 +13,7 @@ type
   ## Must be declared before Actr, whose field instantiates it,
   ## or the compiler rejects every EventHandler[T] as an invalid type.
   EventHandler[T: Actr] = proc(self: var T, sig: Signal, val: EventValue): HandlerReturn {.
-    nimcall, forbids: [PrivilegedModeEffect]
+    forbids: [PrivilegedModeEffect]
   .}
 
   ## An Actr is an active object with an event handler that processes events

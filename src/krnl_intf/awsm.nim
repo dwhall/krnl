@@ -53,7 +53,7 @@ type
   ## effects are not yet known (forward-declared, or one that names itself
   ## as a transition target) otherwise does not match this type.
   StateHandler* = proc(self: var Awsm, sig: Signal, val: EventValue): HandlerReturn {.
-    nimcall, forbids: [PrivilegedModeEffect]
+    forbids: [PrivilegedModeEffect]
   .}
 
   HandlerPath = object ## A fixed-capacity path of handlers through the state hierarchy
@@ -89,7 +89,7 @@ func currentHandler*(self: Awsm): StateHandler {.inline.} =
 
 proc top*(
     self: var Awsm, sig: Signal, val: EventValue
-): HandlerReturn {.nimcall, forbids: [PrivilegedModeEffect].} =
+): HandlerReturn {.forbids: [PrivilegedModeEffect].} =
   ## The top handler ignores all events
   discard self
   discard sig
@@ -239,7 +239,7 @@ proc executeTransition(self: var Awsm, source, target: StateHandler) =
 
 proc dispatch*(
     self: var Awsm, sig: Signal, val: EventValue
-): HandlerReturn {.nimcall, forbids: [PrivilegedModeEffect].} =
+): HandlerReturn {.forbids: [PrivilegedModeEffect].} =
   ## Process the event through the Awsm's state handlers.
   ## This is the Awsm's Actr eventHandler, so the krnl calls it for each event.
   ## Returns RetTransitioned if the event caused a transition,
