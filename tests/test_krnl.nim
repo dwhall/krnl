@@ -19,6 +19,6 @@ test "mainKrnl SHOULD compile for the host":
   # Compile-only: it writes CONTROL and issues a syscall
   check compiles mainKrnl()
 
-test "postMsg SHOULD compile for the host":
+test "sendMsg SHOULD compile for the host":
   # Compile-only: it reads the actr registry and pends an IRQ
-  check compiles postMsg(NoActrName, 0)
+  check compiles sendMsg(NoActrName, 0)

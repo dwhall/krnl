@@ -284,7 +284,7 @@ proc postEvent*(actr: ptr Actr, e: sink Event) {.tags: [PrivilegedModeEffect].} 
   actr[].addEvent(e)
   sig.SIG.STIR.INTID(actr[].irqNmbr.uint32)
 
-proc postMsg*(dst: ActrName, msg: uint32) {.tags: [PrivilegedModeEffect].} =
+proc sendMsg*(dst: ActrName, msg: uint32) {.tags: [PrivilegedModeEffect].} =
   ## Delivers a message, fire-and-forget: posts SigSysMsgRcvd, with the
   ## message's handle as its value, to the actr named `dst`.
   ## A message that cannot be delivered is dropped and its error is counted.

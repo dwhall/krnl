@@ -37,7 +37,7 @@ proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
     of SyscallAllocMsg:
       result.msg = allocMsg(pargs.msgSz)
     of SyscallPostMsg:
-      postMsg(pargs.dst, pargs.msg)
+      sendMsg(pargs.dst, pargs.msg)
     of SyscallFreeMsg:
       freeMsg(pargs.msg1)
     else:

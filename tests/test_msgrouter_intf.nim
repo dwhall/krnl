@@ -26,11 +26,11 @@ type
 # The name initActr gives the LED actr; see the last test
 const ledActrName = ActrName(NS32"app.led.led".uint32)
 
-proc sendSetBlinkRate(rate: uint16) =
+proc sendMsgSetBlinkRate(rate: uint16) =
   ## A function in the LED actr's _intf module
   var msg = allocMsg(LedMsg)
   msg[LedMsg] = LedMsg(kind: LedSetBlinkRate, rate: rate)
-  postMsg(ledActrName, msg)
+  sendMsg(ledActrName, msg)
 
 var blinkRate: uint16
 
@@ -51,7 +51,7 @@ proc ledHandler(
 
 test "a sender and a receiver SHOULD compile":
   var led: Actr
-  check compiles(sendSetBlinkRate(5))
+  check compiles(sendMsgSetBlinkRate(5))
   check compiles(led.initActr("app.led.led", 4, 1.ActrPriority, ledHandler))
 
 test "allocMsg SHOULD reject a message that is not plain data":

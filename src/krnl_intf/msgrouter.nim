@@ -12,10 +12,10 @@
 ##     case kind*: LedMsgKind # the kind lives in the message's own bytes
 ##     of LedSetBlinkRate: rate*: uint16
 ##
-##   proc sendSetBlinkRate*(rate: uint16) =
+##   proc sendMsgSetBlinkRate*(rate: uint16) =
 ##     var msg = allocMsg(LedMsg)
 ##     msg[LedMsg] = LedMsg(kind: LedSetBlinkRate, rate: rate)
-##     postMsg(ledActrName, msg)
+##     sendMsg(ledActrName, msg)
 ##
 ## The receiver takes the message in its EventHandler:
 ##
@@ -66,7 +66,7 @@ proc `[]`*[T](msg: MsgHandle, _: typedesc[T]): var T =
   ## The message, in place in its block, as a T
   cast[ptr T](msgAddr(msg.raw))[]
 
-proc postMsg*(dst: ActrName, msg: sink MsgHandle) =
+proc sendMsg*(dst: ActrName, msg: sink MsgHandle) =
   ## Sends the message to the actr named `dst`; the kernel takes ownership.
   syscallPostMsg(dst, msg.raw)
   wasMoved(msg)
