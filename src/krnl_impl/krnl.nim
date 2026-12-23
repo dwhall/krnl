@@ -6,7 +6,7 @@
 import std/[math, volatile]
 import armv7m/[core, nvic, scb, sig]
 import plat, proj, vectortable
-import actr, actr_set, msgrouter, signal_registry
+import actr, actr_set, krnl_err, msgrouter, signal_registry
 import ../krnl_intf/[effects, event, signal, namespace, syscall]
 
 type Krnl* = object
@@ -57,6 +57,7 @@ proc initKrnl*(self: ptr Krnl) {.tags: [PrivilegedModeEffect].} =
   ## This is called before switchToRamVectorTable()
   k = self # this should be the ONLY place where k is set
   k.vectorTable = c_vectorTable
+  initKrnlErrs()
   initMsgPools()
   # A dispatchIsr that preempts another dispatchIsr enters Thread mode
   # while that one is still active (see Actr dispatch)
@@ -160,7 +161,7 @@ proc dispatchIsrBody(
   var evnt = actr[].popEvent()
   if evnt.sig == SigSysMsgRcvd and not isLive(evnt.val.uint32):
     # Drop the message but still run the handler, with an event it ignores
-    recordMsgErr(MsgErrStaleHandle)
+    recordKrnlErr(ErrMsgStaleHandle)
     evnt = Event(sig: SigSysEmpty)
   ctx.frame.r0 = cast[uint32](actr)
   ctx.frame.r1 = evnt.sig.uint32
@@ -289,11 +290,11 @@ proc sendMsg*(dst: ActrName, msg: uint32) {.tags: [PrivilegedModeEffect].} =
   ## message's handle as its value, to the actr named `dst`.
   ## A message that cannot be delivered is dropped and its error is counted.
   if not isLive(msg):
-    recordMsgErr(MsgErrStaleHandle) # not this caller's block to free
+    recordKrnlErr(ErrMsgStaleHandle) # not this caller's block to free
     return
   let actr = findActr(dst)
   if actr == nil:
-    recordMsgErr(MsgErrNoReceiver)
+    recordKrnlErr(ErrMsgNoReceiver)
     freeMsg(msg)
     return
   postEvent(actr, Event(sig: SigSysMsgRcvd, val: EventValue(msg)))

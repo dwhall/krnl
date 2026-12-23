@@ -16,7 +16,8 @@ Source: https://github.com/dwhall/krnl
 - Privilege: actrs run unprivileged and reach the kernel through syscalls (`svc`).
   ISRs are already privileged and call kernel procs (e.g. `publishEvent`) directly;
   never issue a `syscall*` from Handler mode.
-  Privileged procs are tagged `PrivilegedModeEffect`; an EventHandler may declare
+  Procs that access hardware requiring privileged mode are tagged `PrivilegedModeEffect`
+  (not every proc that merely runs in privileged mode); an EventHandler may declare
   `{.forbids: [PrivilegedModeEffect].}` to have the compiler check it.
 - Priorities: `ActrPriority` 0 is the LOWEST; NVIC priority 0 is the HIGHEST and is reserved
   for device ISRs, so an actr's dispatch ISR tail-chains after a device ISR that posts to it.
@@ -31,6 +32,7 @@ Source: https://github.com/dwhall/krnl
 | `signal`, `namespace` | `krnl_intf/signal`, `krnl_intf/namespace` | Signals named by dotted namespaces, hashed to compact values | Working |
 | signal registry | `krnl_impl/signal_registry` | Actrs register signals they provide and subscribe to those they need | Working |
 | `event` | `krnl_intf/event` | Signal + value, published to subscribers or posted to one actr | Working |
+| `krnl_err` | `krnl_intf/krnl_err`, `krnl_impl/krnl_err` | Counts each kind of kernel error since boot; callers are not told | Working |
 | `systimer` | `krnl_impl/systimer`, `plat/<platform>/timer_<platform>` | 64-bit SysTick; project timers (published after init) and private timers (one actr; one-shot or periodic) | Working |
 | event queue | `std/deques` | Per-actr FIFO event queue | Working, lightly exercised |
 | actr set | `krnl_intf/actr_set`, `krnl_intf/bitflags` | Bitflags of actr IrqNmbr matching the NVIC pending registers | Working |

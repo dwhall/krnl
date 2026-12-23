@@ -56,12 +56,13 @@ test "a reused block SHOULD get a new handle (ABA)":
   check not isLive(first)
 
 test "freeing a stale handle SHOULD count an error and leave the block alone":
+  initKrnlErrs()
   initMsgPools()
   let first = allocMsg(8)
   freeMsg(first)
   let second = allocMsg(8)
   freeMsg(first) # stale: the block now belongs to second
-  check msgErrCnt(MsgErrStaleHandle) == 1
+  check krnlErrCnt(ErrMsgStaleHandle) == 1
   check isLive(second)
   check freeCnt[0] == 2
 

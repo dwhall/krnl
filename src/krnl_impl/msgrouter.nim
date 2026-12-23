@@ -12,13 +12,13 @@
 ## so a handle to an earlier occupant of the block no longer matches.
 ## The generation is never 0, so the handle value 0 names no message.
 ##
-## Allocating and freeing are privileged: they run only inside syscalls and
-## the dispatcher.  Resolving a handle to its block's address and reading the
-## counters are plain reads, so unprivileged code may call them.
+## Only the kernel allocates and frees, inside syscalls and the dispatcher.
+## Resolving a handle to its block's address and reading the counters are
+## plain reads, so unprivileged code may call them.
 ##
 
 import proj
-import ../krnl_intf/effects
+import krnl_err
 
 const
   poolCnfg = proj.msgPoolCnfg()
@@ -38,11 +38,6 @@ static:
 const maxMsgSz* = poolCnfg[^1].blockSz ## The largest message that fits a block
 
 type
-  ## Kinds of error that drop a message.  Each has a counter (see msgErrCnt).
-  MsgErr* = enum
-    MsgErrNoReceiver ## no actr is registered under the receiver's name
-    MsgErrStaleHandle ## the handle's generation does not match its block
-
   BlockState = object
     gen: uint16 # increments every time the block is freed
     inUse: bool
@@ -69,7 +64,6 @@ var
   freeStack: array[layout.blockTotal, uint16]
   freeCnt: array[poolCnt, int]
   maxUsed: array[poolCnt, int] # high-water mark of blocks in use
-  errCnts: array[MsgErr, uint32]
 
 func poolOf(handle: uint32): int =
   int(handle shr 28)
@@ -89,9 +83,12 @@ func entry(pool, nmbr: int): int =
 
 func nextGen(gen: uint16): uint16 =
   ## Skips 0 when the generation wraps, so no handle is ever 0
-  if gen == high(uint16): 1'u16 else: gen + 1
+  if gen == high(uint16):
+    1'u16
+  else:
+    gen + 1
 
-proc initMsgPools*() {.tags: [PrivilegedModeEffect].} =
+proc initMsgPools*() =
   ## Marks every block free.  Called by initKrnl, before any actr runs.
   for pool in 0 ..< poolCnt:
     let blockCnt = poolCnfg[pool].blockCnt
@@ -102,8 +99,6 @@ proc initMsgPools*() {.tags: [PrivilegedModeEffect].} =
     maxUsed[pool] = 0
   for state in blocks.mitems:
     state = BlockState(gen: 1)
-  for cnt in errCnts.mitems:
-    cnt = 0
 
 proc isLive*(handle: uint32): bool =
   ## True if `handle` names a block that is in use by the message it was issued for
@@ -121,11 +116,12 @@ proc msgAddr*(handle: uint32): pointer =
 
 proc panicNoBlock() {.noreturn.} =
   ## Running out of blocks is a sizing error: adjust proj.msgPoolCnfg().
+  recordKrnlErr(ErrMsgNoBlock)
   if outOfMemHook != nil:
     outOfMemHook()
   raiseAssert "KRNL has no message block to fit the message"
 
-proc allocMsg*(msgSz: int): uint32 {.tags: [PrivilegedModeEffect].} =
+proc allocMsg*(msgSz: int): uint32 =
   ## Takes a block from the smallest pool whose blocks hold `msgSz` bytes
   ## and returns the handle that names it.
   for pool in 0 ..< poolCnt:
@@ -139,14 +135,11 @@ proc allocMsg*(msgSz: int): uint32 {.tags: [PrivilegedModeEffect].} =
       return toHandle(pool, blk, blocks[entry(pool, blk)].gen)
   panicNoBlock() # no pool has blocks this big
 
-proc recordMsgErr*(err: MsgErr) {.tags: [PrivilegedModeEffect].} =
-  inc errCnts[err]
-
-proc freeMsg*(handle: uint32) {.tags: [PrivilegedModeEffect].} =
+proc freeMsg*(handle: uint32) =
   ## Returns the block to its pool and bumps its generation, so every
   ## handle issued for it so far is stale.  A stale handle frees nothing.
   if not isLive(handle):
-    recordMsgErr(MsgErrStaleHandle)
+    recordKrnlErr(ErrMsgStaleHandle)
     return
   let
     pool = poolOf(handle)
@@ -154,10 +147,6 @@ proc freeMsg*(handle: uint32) {.tags: [PrivilegedModeEffect].} =
   blocks[entry(pool, blk)] = BlockState(gen: nextGen(genOf(handle)), inUse: false)
   freeStack[entry(pool, freeCnt[pool])] = blk.uint16
   inc freeCnt[pool]
-
-proc msgErrCnt*(err: MsgErr): uint32 =
-  ## How many messages were dropped for `err` since boot
-  errCnts[err]
 
 proc msgPoolMaxUsed*(pool: int): int =
   ## The most blocks of `pool` that were ever in use at once

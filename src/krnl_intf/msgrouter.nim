@@ -27,7 +27,7 @@
 ## The block returns to its pool when the receiver's handle goes out of scope,
 ## at the latest when the handler returns, so copy out anything needed later.
 ## A message that cannot be delivered is dropped; the sender is not told,
-## but the kernel counts it (see msgErrCnt).
+## but the kernel counts it (see krnl_intf/krnl_err).
 ##
 
 import std/typetraits
@@ -35,7 +35,7 @@ import proj
 import actr, signal, syscall
 import ../krnl_impl/msgrouter
 
-export ActrName, MsgErr, SigSysMsgRcvd, msgErrCnt, msgPoolMaxUsed
+export ActrName, SigSysMsgRcvd, msgPoolMaxUsed
 
 type
   ## A MsgHandle both names a message and owns it.  It only moves, so the
