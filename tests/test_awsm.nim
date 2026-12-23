@@ -41,7 +41,7 @@ test "A handler given the wrong Awsm subtype fails (when checks are on)":
 test "Initial transitions are taken from implicit 'initial' handler":
   var a: AllTransAwsm
   a.initAllTransAwsm()
-  a.init()
+  discard awsm.dispatch(a, SigSysInit, 0)
   check a.foo == 0
   check a.currentHandler == s211
 
@@ -49,7 +49,7 @@ test "Initial transitions are taken from explicit 'initial' handler":
   var a: AllTransAwsm
   a.initAllTransAwsm()
   a.currentHandler = initial
-  a.init()
+  discard awsm.dispatch(a, SigSysInit, 0)
   check a.foo == 0
   # Initial to s2, then to s211
   check a.currentHandler == s211
@@ -57,11 +57,11 @@ test "Initial transitions are taken from explicit 'initial' handler":
 test "Initial transition enters every state from top down to the leaf":
   var a: AllTransAwsm
   a.initAllTransAwsm()
-  a.init()
+  discard awsm.dispatch(a, SigSysInit, 0)
   check a.exitCount == 0
   check a.entryCount == 4  # enter s, s2, s21, s211
 
-test "SigSysInit from the krnl takes the initial transitions, like init":
+test "SigSysInit from the krnl takes the initial transitions":
   var a: AllTransAwsm
   a.initAllTransAwsm()
   a.foo = 42
@@ -89,7 +89,7 @@ test "Initial transition to a non-substate fails instead of looping forever":
   a.initAllTransAwsm()
   a.currentHandler = badInitial
   expect AssertionDefect:
-    a.init()
+    discard awsm.dispatch(a, SigSysInit, 0)
 
 proc guarded(base: var Awsm, sig: Signal, val: EventValue): HandlerReturn
     {.forbids: [PrivilegedModeEffect].} =
@@ -141,7 +141,7 @@ test "Nesting deeper than MaxHandlerNestDepth fails instead of overflowing":
   a.initAllTransAwsm()
   a.currentHandler = tooDeepInitial
   expect AssertionDefect:
-    a.init()
+    discard awsm.dispatch(a, SigSysInit, 0)
 
 test "Unhandled event remains in current state":
   var a: AllTransAwsm
@@ -299,7 +299,7 @@ test "Indirect initial transitions are taken after transition to same state":
 test "Sequential transitions from PSiCC2 Fig. 2.12":
   var a: AllTransAwsm
   a.initAllTransAwsm()
-  a.init()          # foo = 0; s2, then initial to s21, s211
+  discard awsm.dispatch(a, SigSysInit, 0)  # foo = 0; s2, then initial to s21, s211
   check a.currentHandler == s211
   check a.foo == 0
   a.dispatch(GEvt)  # s211 -> s21 -G-> s1 (then initial to s11)

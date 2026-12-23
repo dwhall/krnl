@@ -110,11 +110,11 @@ template trig(self: var Awsm, state: StateHandler, sig: Signal): HandlerReturn =
   ## Triggers a state handler with the given system signal and no value
   state(self, sig, default(EventValue))
 
-template enter*(self: var Awsm, state: StateHandler): HandlerReturn =
+template enter(self: var Awsm, state: StateHandler): HandlerReturn =
   ## Triggers entry action in an Awsm
   trig(self, state, SigSysEntry)
 
-template exit*(self: var Awsm, state: StateHandler): HandlerReturn =
+template exit(self: var Awsm, state: StateHandler): HandlerReturn =
   ## Triggers exit action in an Awsm
   trig(self, state, SigSysExit)
 
@@ -143,7 +143,7 @@ proc followInitialTransitions(self: var Awsm, source: StateHandler): StateHandle
     # Recursively follow any further initial transitions
     result = followInitialTransitions(self, path[0])
 
-proc init*(self: var Awsm) =
+proc init(self: var Awsm) =
   ## Execute the top-most and all subsequent initial transitions
   # Call the initial handler outside of assert so it runs even when
   # assertions are disabled (e.g. -d:danger)
@@ -244,9 +244,9 @@ proc dispatch*(
   ## This is the Awsm's Actr eventHandler, so the krnl calls it for each event.
   ## Returns RetTransitioned if the event caused a transition,
   ## else what the handling (or ignoring) state returned.
-  ## SigSysInit from the krnl takes the topmost initial transition (see init),
-  ## so the initial handler MUST ignore other events (returnSuper to top)
-  ## and the Awsm MUST NOT be init'd before the krnl starts the actrs.
+  ## SigSysInit from the krnl takes the topmost initial transition and every
+  ## initial transition below it, so the initial handler MUST ignore other
+  ## events (returnSuper to top).  Apps should not call dispatch directly.
   if sig == SigSysInit:
     self.init()
     return RetTransitioned
@@ -292,7 +292,8 @@ proc initAwsm*(
     initial: StateHandler,
 ) =
   ## Initializes the Awsm's Actr part with `dispatch` as its eventHandler
-  ## and sets the initial handler.  Call init() to take the initial transition.
+  ## and sets the initial handler.  The krnl takes the initial transition
+  ## when it sends SigSysInit to the Awsm (see dispatch).
   initActr(self, dottedName, evntQueLen, priority, dispatch)
   self.currentHandler = initial
 
