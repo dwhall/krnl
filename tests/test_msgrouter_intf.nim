@@ -65,7 +65,7 @@ test "allocMsg SHOULD reject a message too big for every pool":
 
 test "a message SHOULD be built and read in place in its block":
   initMsgPools()
-  var msg = MsgHandle(raw: allocMsg(sizeof(LedMsg)))
+  var msg = MsgHandle(raw: allocMsgBlock(sizeof(LedMsg)))
   msg[LedMsg] = LedMsg(kind: LedSetColor, rgb: [1'u8, 2, 3])
   check msg[LedMsg].kind == LedSetColor
   check msg[LedMsg].rgb == [1'u8, 2, 3]

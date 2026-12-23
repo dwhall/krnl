@@ -13,25 +13,25 @@ test "a handle SHOULD pack and unpack its pool, block and generation":
   check blockOf(handle) == 4095
   check genOf(handle) == 0xBEEF
 
-test "allocMsg SHOULD return a live, non-zero handle":
+test "allocMsgBlock SHOULD return a live, non-zero handle":
   initMsgPools()
-  let handle = allocMsg(4)
+  let handle = allocMsgBlock(4)
   check handle != 0
   check isLive(handle)
 
-test "allocMsg SHOULD take from the smallest pool that fits":
+test "allocMsgBlock SHOULD take from the smallest pool that fits":
   initMsgPools()
-  check poolOf(allocMsg(1)) == 0
-  check poolOf(allocMsg(8)) == 0
-  check poolOf(allocMsg(9)) == 1
-  check poolOf(allocMsg(32)) == 1
+  check poolOf(allocMsgBlock(1)) == 0
+  check poolOf(allocMsgBlock(8)) == 0
+  check poolOf(allocMsgBlock(9)) == 1
+  check poolOf(allocMsgBlock(32)) == 1
 
 test "blocks SHOULD be distinct, aligned and inside message memory":
   initMsgPools()
   let
-    a = cast[uint](msgAddr(allocMsg(8)))
-    b = cast[uint](msgAddr(allocMsg(8)))
-    c = cast[uint](msgAddr(allocMsg(32)))
+    a = cast[uint](msgAddr(allocMsgBlock(8)))
+    b = cast[uint](msgAddr(allocMsgBlock(8)))
+    c = cast[uint](msgAddr(allocMsgBlock(32)))
     memFirst = cast[uint](addr msgMem[0])
   check a != b and b != c
   for blockAddr in [a, b, c]:
@@ -41,15 +41,15 @@ test "blocks SHOULD be distinct, aligned and inside message memory":
 
 test "freeMsg SHOULD make the handle stale":
   initMsgPools()
-  let handle = allocMsg(8)
+  let handle = allocMsgBlock(8)
   freeMsg(handle)
   check not isLive(handle)
 
 test "a reused block SHOULD get a new handle (ABA)":
   initMsgPools()
-  let first = allocMsg(8)
+  let first = allocMsgBlock(8)
   freeMsg(first)
-  let second = allocMsg(8)
+  let second = allocMsgBlock(8)
   check blockOf(second) == blockOf(first) # the same block, reused
   check second != first
   check isLive(second)
@@ -58,9 +58,9 @@ test "a reused block SHOULD get a new handle (ABA)":
 test "freeing a stale handle SHOULD count an error and leave the block alone":
   initKrnlErrs()
   initMsgPools()
-  let first = allocMsg(8)
+  let first = allocMsgBlock(8)
   freeMsg(first)
-  let second = allocMsg(8)
+  let second = allocMsgBlock(8)
   freeMsg(first) # stale: the block now belongs to second
   check krnlErrCnt(ErrMsgStaleHandle) == 1
   check isLive(second)
@@ -83,24 +83,24 @@ test "an empty pool SHOULD call the out-of-memory hook and panic":
     hookCalled = true
   outOfMemHook = onOutOfMem
   initMsgPools()
-  discard allocMsg(32)
-  discard allocMsg(32)
+  discard allocMsgBlock(32)
+  discard allocMsgBlock(32)
   expect AssertionDefect:
-    discard allocMsg(32) # does not fall back to another pool
+    discard allocMsgBlock(32) # does not fall back to another pool
   check hookCalled
   outOfMemHook = nil
 
 test "a message too big for every pool SHOULD panic":
   initMsgPools()
   expect AssertionDefect:
-    discard allocMsg(maxMsgSz + 1)
+    discard allocMsgBlock(maxMsgSz + 1)
 
 test "each pool SHOULD record its high-water mark":
   initMsgPools()
-  let a = allocMsg(8)
-  let b = allocMsg(8)
+  let a = allocMsgBlock(8)
+  let b = allocMsgBlock(8)
   freeMsg(a)
   freeMsg(b)
-  discard allocMsg(8)
+  discard allocMsgBlock(8)
   check msgPoolMaxUsed(0) == 2
   check msgPoolMaxUsed(1) == 0

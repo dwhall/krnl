@@ -121,7 +121,7 @@ proc panicNoBlock() {.noreturn.} =
     outOfMemHook()
   raiseAssert "KRNL has no message block to fit the message"
 
-proc allocMsg*(msgSz: int): uint32 =
+proc allocMsgBlock*(msgSz: int): uint32 =
   ## Takes a block from the smallest pool whose blocks hold `msgSz` bytes
   ## and returns the handle that names it.
   for pool in 0 ..< poolCnt:
