@@ -1,12 +1,20 @@
 import std/[os, strutils]
 
+proc testPath(f: string): string =
+  ## Nim puts the project dir, as spelled, in every generated C file;
+  ## pin the drive letter's case so shells that spell it differently
+  ## (VS Code: d:, Git Bash: D:) share the cache instead of rebuilding it all
+  result = thisDir() / f
+  if result.len > 1 and result[1] == ':':
+    result[0] = result[0].toUpperAscii
+
 task test, "run unit tests":
   for testFile in listFiles("tests/"):
     # NimScript's splitPath only splits on '/', but listFiles gives '\' on Windows
     let fileName = testFile.replace('\\', '/').splitPath.tail
     if fileName.endsWith(".nim") and fileName.startsWith("test_"):
       echo "TEST: ", testFile
-      exec("nim c -r --skipParentCfg " & testFile)
+      exec("nim c -r --skipParentCfg " & testPath(testFile))
 
   # Modules that MUST fail to compile, with the error message expected from each
   const compileFailTests = [
@@ -17,7 +25,7 @@ task test, "run unit tests":
   for (testFile, expectedErr) in compileFailTests:
     echo "COMPILE-FAIL TEST: ", testFile
     let (output, exitCode) =
-      gorgeEx("nim c --skipParentCfg --hints:off " & thisDir() / testFile)
+      gorgeEx("nim c --skipParentCfg --hints:off " & testPath(testFile))
     if exitCode == 0 or expectedErr notin output:
       echo output
       quit("FAILED: " & testFile & " expected compile error: " & expectedErr)
