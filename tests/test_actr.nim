@@ -45,6 +45,43 @@ test "SHOULD be able to pop an event":
   let e = a.popEvent()
   check e.val == 991
 
+test "takeEvent SHOULD pop the oldest event":
+  let s = Sig("a.b.c", 123)
+  var a: Actr
+  a.initActr("app.test.a", 3, 5.ActrPriority, nil)
+  a.addEvent(Event(sig: s, val: 770))
+  a.addEvent(Event(sig: s, val: 771))
+  check a.takeEvent().evnt.val == 770
+
+test "takeEvent SHOULD report whether more events remain":
+  let s = Sig("a.b.c", 123)
+  var a: Actr
+  a.initActr("app.test.a", 3, 5.ActrPriority, nil)
+  a.addEvent(Event(sig: s, val: 1))
+  a.addEvent(Event(sig: s, val: 2))
+  check a.takeEvent().more
+  check not a.takeEvent().more
+
+test "every event posted before dispatch SHOULD be dispatched (issue #1)":
+  # Models the NVIC: an IRQ's pending flag is one bit, so several posts
+  # before dispatch pend it once, and dispatchIsr's entry clears it.
+  # Dispatch pends again only when takeEvent reports more remain.
+  let s = Sig("a.b.c", 123)
+  var a: Actr
+  a.initActr("app.test.a", 4, 5.ActrPriority, nil)
+  var pending = false
+  for v in 1'u32 .. 3'u32:
+    a.addEvent(Event(sig: s, val: v)) # postEvent
+    pending = true
+  var handled: seq[uint32]
+  while pending:
+    pending = false # exception entry clears the pending bit
+    let (evnt, more) = a.takeEvent()
+    if more:
+      pending = true # dispatchIsrBody re-pends the IRQ
+    handled.add evnt.val
+  check handled == @[1'u32, 2, 3]
+
 test "initActr SHOULD name the Actr by hashing its dotted name":
   var a: Actr
   a.initActr("app.led.led", 3, 5.ActrPriority, nil)

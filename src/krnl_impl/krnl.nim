@@ -158,7 +158,12 @@ proc dispatchIsrBody(
   assert (ctx.excReturn and 0x4'u32) == 0, "dispatchIsr interrupted a PSP context"
   assert k.actrRegistry[irqNmbr] != nil, "Actr not registered"
   let actr = k.actrRegistry[irqNmbr]
-  var evnt = actr[].popEvent()
+  var (evnt, more) = actr[].takeEvent()
+  if more:
+    # Entry to this isr cleared the IRQ's single pending bit, so posts that
+    # arrived while it was pending left events with nothing to dispatch them.
+    # Pend it again: BASEPRI masks it until this eventHandler returns.
+    sig.SIG.STIR.INTID(irqNmbr.uint32)
   if evnt.sig == SigSysMsgRcvd and not isLive(evnt.val.uint32):
     # Drop the message but still run the handler, with an event it ignores
     recordKrnlErr(ErrMsgStaleHandle)

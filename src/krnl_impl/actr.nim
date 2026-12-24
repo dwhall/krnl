@@ -107,6 +107,15 @@ func popEvent*(self: var Actr): Event =
     return default(Event)
   self.eventQueue.popLast()
 
+func takeEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
+  ## Pops the next event to dispatch and tells whether more remain queued.
+  ## The NVIC's pending flag is one bit, so posts made while the actr is
+  ## already pending collapse into one dispatch: when `more` is true the
+  ## dispatcher MUST pend the actr's IRQ again or the rest stay queued.
+  ## NOTE: The caller MUST be in a critical section in privileged mode
+  result.evnt = self.popEvent()
+  result.more = self.eventQueue.len > 0
+
 func addEvent*(self: var Actr, e: sink Event) =
   ## Adds an event to the actr's event queue
   ## NOTE: The caller MUST be in a critical section in privileged mode
