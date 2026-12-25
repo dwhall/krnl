@@ -11,3 +11,11 @@ func msgPoolCnfg*(): array[2, tuple[blockSz, blockCnt: int]] {.compileTime.} =
 func namespaceIgnoreCase*(): bool {.compileTime.} =
   ## Returns true if the project wants to ignore case in namespace hashing
   true
+
+func maxDataSz*(): int {.compileTime.} =
+  ## The largest data item, in bytes
+  16
+
+func dataPoolSpare*(): tuple[byteCnt, slotCnt: int] {.compileTime.} =
+  ## Room in the data pool for actrs loaded at runtime
+  (byteCnt: 8, slotCnt: 1)

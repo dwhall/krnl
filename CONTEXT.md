@@ -33,7 +33,8 @@ Source: https://github.com/dwhall/krnl
 | signal registry | `krnl_impl/signal_registry` | Actrs register signals they provide and subscribe to those they need | Working |
 | `event` | `krnl_intf/event` | Signal + value, published to subscribers or posted to one actr | Working |
 | `krnl_err` | `krnl_intf/krnl_err`, `krnl_impl/krnl_err` | Counts each kind of kernel error since boot; callers are not told | Working |
-| `systimer` | `krnl_impl/systimer`, `plat/<platform>/timer_<platform>` | 64-bit SysTick; project timers (published after init) and private timers (one actr; one-shot or periodic) | Working |
+| `systimer` | `krnl_intf/systimer`, `krnl_impl/systimer`, `plat/<platform>/timer_<platform>` | 64-bit SysTick; project timers (published after init) and private timers (one actr; one-shot or periodic) | Working |
+| data plane | `krnl_intf/dataplane`, `krnl_impl/dataplane` | Named values one actr publishes and others subscribe to and read; latest value kept in a build-sized kernel pool | Working, not yet tested on hardware |
 | event queue | `std/deques` | Per-actr FIFO event queue | Working, lightly exercised |
 | actr set | `krnl_intf/actr_set`, `krnl_intf/bitflags` | Bitflags of actr IrqNmbr matching the NVIC pending registers | Working |
 | `plat` | `plat/` | Boot, reset, vector table, RTT debug output, per-MCU support (`nrf52` first) | Working |
@@ -42,7 +43,7 @@ Source: https://github.com/dwhall/krnl
 | `prot` | | MPU memory and peripheral protection | Far back burner |
 
 ## Coding Conventions
-- Nim >= 2.0, NEP 1 style, formatted with nph (`#!fmt: off` allowed where it aids clarity,
+- Nim >= 2.4 (the data plane uses sum types), NEP 1 style, formatted with nph (`#!fmt: off` allowed where it aids clarity,
   alignment or compactness). 2-space indent, ~100-col lines.
 - Constants from C use UPPER_SNAKE_CASE. Abbreviations follow `GLOSSARY.md` (actr, irq, nmbr, cnt, intf, ...).
 

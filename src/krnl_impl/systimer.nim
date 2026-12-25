@@ -13,13 +13,14 @@
 import std/heapqueue
 import proj
 import krnl
-import ../krnl_intf/[effects, event, signal]
+import ../krnl_intf/[effects, event, signal, systimer]
+
+# The platform timers implement these; the project names them through this module
+export SysTick, PrivilegedModeCallback, PlatTimerIntf
 
 const nsSysTimer = "sys.krnl.timer"
 
 type
-  SysTick* = uint64
-
   SysTimer* = object
     timers: HeapQueue[TimerInstance]
     platTimer: PlatTimerIntf
@@ -30,21 +31,26 @@ type
     sig: Signal
     periodic: bool
 
-  ## The platform timer handler passes the current tick count to the callback,
-  ## and the callback returns the absolute tick count for the next callback.
-  PrivilegedModeCallback* =
-    proc(nowTicks: SysTick): SysTick {.tags: [PrivilegedModeEffect].}
-
-  PlatTimerIntf* = object
-    toTicks*: proc(millisecs: uint32, prescaler: uint32): SysTick
-    stopTimer*: proc()
-    startTimer*:
-      proc(firstCallTicks: SysTick, callback: PrivilegedModeCallback, prescaler: uint32)
-    getTicks*: proc(): SysTick
-
   SysTimerDecl = object
     intervalMs: uint32
     sig: Signal
+
+## The system timer that keeps the kernel's clock; set only by mainSysTimer()
+# TODO: use not-nil semantics when a future Nim has them (Nimony does now),
+# so the compiler, not the asserts below, proves mainSysTimer() set it.
+var clock: ptr SysTimer
+
+proc sysTicks*(): SysTick =
+  ## The kernel's clock: the system timer's tick count now
+  assert clock != nil, "mainSysTimer() MUST run before mainKrnl()"
+  clock[].platTimer.getTicks()
+
+proc msToSysTicks*(millisecs: uint32): SysTick =
+  ## The number of the kernel's clock ticks in `millisecs`.
+  ## Callers get the conversion without knowing the platform timer's prescaler:
+  ## that detail stays with the PlatTimerIntf that mainSysTimer() was given.
+  assert clock != nil, "mainSysTimer() MUST run before mainKrnl()"
+  clock[].platTimer.toTicks(millisecs, clock[].platTimer.prescaler)
 
 proc SigSysTimer*(sigOrd: static uint32): Signal {.compiletime.} =
   ## Returns a signal for the system timer with the given ordinal.
@@ -68,9 +74,10 @@ proc mainSysTimer*(
 ) =
   ## Initializes the system timer with the given platform timer interface.
   ## switchToRamVectorTable() MUST be called before this.
-  ## This MUST be called before any timers are created or used.
+  ## This MUST be called before any timers are created or used,
+  ## and before mainKrnl().
 
-  proc timerCallback(nowTicks: SysTick): SysTick {.tags: [PrivilegedModeEffect].} =
+  proc timerCallback(nowTicks: SysTick): SysTick =
     ## This is the callback that is called by the platform timer when a timer expires.
     ## It keeps a reference to the sysTimer,publishes the signal of the expired timer
     ## and returns the next absolute tick count for the next timer to expire.
@@ -92,6 +99,8 @@ proc mainSysTimer*(
       result = 0.SysTick
 
   sysTimer[].platTimer = platTimer
+  sysTimer[].platTimer.prescaler = prescaler
+  clock = sysTimer
   let now = platTimer.getTicks()
   for i, decl in timerDeclarationList.pairs:
     let

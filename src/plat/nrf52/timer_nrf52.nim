@@ -9,8 +9,7 @@
 
 import armv7m/nvic
 import nrf52840/rtc
-import ../../krnl_impl/systimer
-import ../../krnl_intf/[effects, syscall]
+import ../../krnl_intf/[effects, syscall, systimer]
 
 const
   rtc1CounterBits = 24 # RTC COUNTER register width
@@ -26,7 +25,8 @@ var
 func toTicks(millisecs: uint32, prescaler: uint32): SysTick =
   ## Converts milliseconds to hardware ticks, given the current prescaler.
   # TODO: involve the prescaler
-  SysTick(millisecs * 32768'u32 div 1000'u32)
+  # In 64 bits: millisecs * 32768 overflows 32 bits beyond about 131 seconds
+  SysTick(millisecs) * 32768'u64 div 1000'u64
 
 proc getTicks(): SysTick =
   ## Returns the current tick count, extended to 64 bits by the overflow count.

@@ -21,6 +21,8 @@ task test, "run unit tests":
     ("tests/actr_copy_prevent.nim", "'=copy' is not available for type <Actr>"),
     ("tests/awsm_copy_prevent.nim", "'=copy' is not available for type <Awsm>"),
     ("tests/msghandle_copy_prevent.nim", "'=copy' is not available for type <MsgHandle>"),
+    ("tests/datapublisher_copy_prevent.nim", "'=copy' is not available for type <DataPublisher>"),
+    ("tests/data_declared_late.nim", "declareData came after declareDataPool"),
   ]
   for (testFile, expectedErr) in compileFailTests:
     echo "COMPILE-FAIL TEST: ", testFile

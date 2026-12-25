@@ -12,6 +12,8 @@ import armv7m/nvic
 import plat
 import ../krnl_intf/[actr_set, bitflags, effects]
 
+export ActrSet, isEmpty
+
 proc excl*(self: var ActrSet, irqNmbr: IrqNmbr) =
   ## Removes the actr with `irqNmbr` from the set.
   bitflags.excl(self, irqNmbr.int)

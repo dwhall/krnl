@@ -5,6 +5,7 @@
 
 import plat, proj, vectortable # vectortable for IrqHandler
 import actr, event, signal, signal_registry
+from ../krnl_impl/dataplane import DataState
 import ../krnl_intf/namespace
 type
   SyscallId* = enum
@@ -19,6 +20,10 @@ type
     SyscallAllocMsg
     SyscallPostMsg
     SyscallFreeMsg
+    SyscallRegisterData
+    SyscallPublishData
+    SyscallSubscribeData
+    SyscallReadData
 
   SyscallArgs* = object
     case syscallId*: SyscallId
@@ -47,17 +52,38 @@ type
       msg*: uint32
     of SyscallFreeMsg:
       msg1*: uint32
+    of SyscallRegisterData:
+      dataName*: uint32
+      dataSz*: int
+      periodMs*: uint32
+    of SyscallPublishData:
+      dataSlot*: uint32
+      dataName1*: uint32
+      dataSrc*: pointer
+      dataSz1*: int
+    of SyscallSubscribeData:
+      actrAddr3*: ptr Actr
+      dataName2*: uint32
+      dataSz2*: int
+    of SyscallReadData:
+      dataName3*: uint32
+      dataDst*: pointer
+      dataSz3*: int
 
   SyscallResult* = object
     case syscallId*: SyscallId
     of SyscallInvalid, SyscallRegisterActr, SyscallRegisterIrqHandler, SyscallSubscribe,
         SyscallPostEvent, SyscallPublishEvent, SyscallInitActrs, SyscallPostMsg,
-        SyscallFreeMsg:
+        SyscallFreeMsg, SyscallPublishData, SyscallSubscribeData:
       discard
     of SyscallRegisterSignals:
       token*: SigPubToken
     of SyscallAllocMsg:
       msg*: uint32
+    of SyscallRegisterData:
+      dataSlot*: int32 # -1 if the item was not registered
+    of SyscallReadData:
+      dataState*: DataState
 
 proc syscall(syscallArgs: ptr SyscallArgs): SyscallResult {.inline.} =
   ## Issues an SVC with R0 = ptr to SyscallArgs, R1 = ptr to result.
@@ -134,3 +160,42 @@ proc syscallFreeMsg*(msg: uint32) =
   ## The kernel returns the message's block to its pool
   let args = SyscallArgs(syscallId: SyscallFreeMsg, msg1: msg)
   discard syscall(addr args)
+
+# The data plane syscalls deal in raw names and slots; use krnl_intf/dataplane
+# instead, whose declarations and handles keep each item's name and type together.
+
+proc syscallRegisterData*(name: uint32, size: int, periodMs: uint32): int =
+  ## The kernel gives the item a publisher and a place in the data pool and
+  ## returns the item's slot, or -1 if the item already has a publisher.
+  let args = SyscallArgs(
+    syscallId: SyscallRegisterData, dataName: name, dataSz: size, periodMs: periodMs
+  )
+  syscall(addr args).dataSlot
+
+proc syscallPublishData*(slot: uint32, name: uint32, src: pointer, size: int) =
+  ## The kernel copies the item's new value from `src` and, if the item
+  ## changed, posts SigSysDataUpdated to every subscriber.
+  ## `slot` is the item's slot plus 1, so that 0 names no item.
+  let args = SyscallArgs(
+    syscallId: SyscallPublishData,
+    dataSlot: slot,
+    dataName1: name,
+    dataSrc: src,
+    dataSz1: size,
+  )
+  discard syscall(addr args)
+
+proc syscallSubscribeData*(actr: ptr Actr, name: uint32, size: int) =
+  ## The kernel subscribes the actr to the item and, if the item already
+  ## has a value, posts SigSysDataUpdated to the actr.
+  let args = SyscallArgs(
+    syscallId: SyscallSubscribeData, actrAddr3: actr, dataName2: name, dataSz2: size
+  )
+  discard syscall(addr args)
+
+proc syscallReadData*(name: uint32, dst: pointer, size: int): DataState =
+  ## The kernel copies the item's latest value to `dst` and returns its state
+  let args = SyscallArgs(
+    syscallId: SyscallReadData, dataName3: name, dataDst: dst, dataSz3: size
+  )
+  syscall(addr args).dataState

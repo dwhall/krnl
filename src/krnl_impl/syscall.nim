@@ -8,11 +8,41 @@
 {.used.}
 
 import armv7m/core
-import krnl, msgrouter
-import ../krnl_intf/[effects, syscall]
+import proj
+import actr, dataplane, krnl, msgrouter, systimer
+import ../krnl_intf/[effects, event, signal, syscall]
 
 type StackedFrame = object
   r0, r1, r2, r3, r12, lr, pc, xpsr: uint32
+
+# The data plane syscalls.  Each copies or compares data inside this SVC, so no
+# actr or device ISR sees an item half-updated.
+
+proc registerDataSvc(pargs: ptr SyscallArgs): int32 =
+  ## Registers the item, its period converted to the kernel's clock ticks
+  registerDataItem(pargs.dataName, pargs.dataSz, msToSysTicks(pargs.periodMs)).int32
+
+proc publishDataSvc(pargs: ptr SyscallArgs) =
+  ## Stores the item's new value and notifies its subscribers if it changed
+  # The handle carries the slot plus 1, so that an empty handle names no item
+  let
+    subscribers = publishDataItem(
+      pargs.dataSlot.int - 1, pargs.dataName1, pargs.dataSrc, pargs.dataSz1, sysTicks()
+    )
+    updateEvent = Event(sig: SigSysDataUpdated, val: EventValue(pargs.dataName1))
+  postEventTo(subscribers, updateEvent)
+
+proc subscribeDataSvc(pargs: ptr SyscallArgs) =
+  ## Subscribes the actr, and notifies it now if the item already has a value
+  let actr = pargs.actrAddr3
+  assert isRegistered(actr), "Only a registered actr may subscribe"
+  if isRegistered(actr) and
+      subscribeDataItem(pargs.dataName2, pargs.dataSz2, actr[].irqNmbr):
+    postEvent(actr, Event(sig: SigSysDataUpdated, val: EventValue(pargs.dataName2)))
+
+proc readDataSvc(pargs: ptr SyscallArgs): DataState =
+  ## Copies out the item's latest value and returns its state
+  readDataItem(pargs.dataName3, pargs.dataDst, pargs.dataSz3, sysTicks())
 
 proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
   if pargs == nil:
@@ -40,6 +70,14 @@ proc dispatchSyscall(pargs: ptr SyscallArgs): SyscallResult {.inline.} =
       sendMsg(pargs.dst, pargs.msg)
     of SyscallFreeMsg:
       freeMsg(pargs.msg1)
+    of SyscallRegisterData:
+      result.dataSlot = registerDataSvc(pargs)
+    of SyscallPublishData:
+      publishDataSvc(pargs)
+    of SyscallSubscribeData:
+      subscribeDataSvc(pargs)
+    of SyscallReadData:
+      result.dataState = readDataSvc(pargs)
     else:
       discard
 

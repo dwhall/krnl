@@ -290,7 +290,19 @@ proc postEvent*(actr: ptr Actr, e: sink Event) {.tags: [PrivilegedModeEffect].} 
   actr[].addEvent(e)
   sig.SIG.STIR.INTID(actr[].irqNmbr.uint32)
 
-proc sendMsg*(dst: ActrName, msg: uint32) {.tags: [PrivilegedModeEffect].} =
+proc postEventTo*(actrs: ActrSet, evnt: Event) =
+  ## Posts a copy of `evnt` to every registered actr in `actrs`
+  if actrs.isEmpty:
+    return
+  for (n, actr) in k.actrRegistry.pairs:
+    if actr != nil and actrs.contains(IrqNmbr(n)):
+      postEvent(actr, evnt)
+
+proc isRegistered*(actr: ptr Actr): bool =
+  ## True if `actr` is registered with the kernel
+  actr != nil and actr in k.actrRegistry
+
+proc sendMsg*(dst: ActrName, msg: uint32) =
   ## Delivers a message, fire-and-forget: posts SigSysMsgRcvd, with the
   ## message's handle as its value, to the actr named `dst`.
   ## A message that cannot be delivered is dropped and its error is counted.
@@ -304,7 +316,7 @@ proc sendMsg*(dst: ActrName, msg: uint32) {.tags: [PrivilegedModeEffect].} =
     return
   postEvent(actr, Event(sig: SigSysMsgRcvd, val: EventValue(msg)))
 
-proc initActrs*() {.tags: [PrivilegedModeEffect].} =
+proc initActrs*() =
   ## Posts SigSysInit to every registered actr; only the first call does anything.
   ## Called from the SVC handler (see mainKrnl), so no actr runs until the
   ## SVC returns; the actrs then tail-chain in priority order, most urgent first.
@@ -315,7 +327,7 @@ proc initActrs*() {.tags: [PrivilegedModeEffect].} =
     if actr != nil:
       postEvent(actr, Event(sig: SigSysInit))
 
-proc mainKrnl*() {.tags: [PrivilegedModeEffect].} =
+proc mainKrnl*() =
   ## Ends system init: call it last from main, after every actr is registered.
   ## Drops the core's Thread mode to unprivileged, so every eventHandler runs
   ## unprivileged, then inits the actrs: each gets SigSysInit, most urgent first,

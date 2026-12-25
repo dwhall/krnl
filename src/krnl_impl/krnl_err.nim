@@ -16,6 +16,10 @@ type
     ErrMsgNoReceiver ## no actr is registered under a message's receiver name
     ErrMsgStaleHandle ## a message handle's generation does not match its block
     ErrMsgNoBlock ## no message pool has blocks big enough for the message
+    ErrDataDupName ## a data item was registered under a name that already has a publisher
+    ErrDataBadHandle ## a publish named no registered data item
+    ErrDataSzMismatch ## a data item was used with a type of a different size
+    ErrDataNoRoom ## the data pool has no room for another item's value or record
 
 var errCnts: array[KrnlErr, uint32]
 

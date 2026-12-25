@@ -77,11 +77,15 @@ const
   ## system starts (see mainKrnl); an Awsm's `dispatch` turns it into `init`.
   ## The krnl posts SigSysMsgRcvd to deliver a message; the event's value
   ## is the message's handle (see krnl_intf/msgrouter).
+  ## The krnl posts SigSysDataUpdated to a data item's subscribers when a publish
+  ## changes the item; the event's value is the item's name
+  ## (see krnl_intf/dataplane).
   SigSysEmpty* = Sig(nsSysKrnlSig, 0)
   SigSysEntry* = Sig(nsSysKrnlSig, 1)
   SigSysExit* = Sig(nsSysKrnlSig, 2)
   SigSysInit* = Sig(nsSysKrnlSig, 3)
   SigSysMsgRcvd* = Sig(nsSysKrnlSig, 4)
+  SigSysDataUpdated* = Sig(nsSysKrnlSig, 5)
 
 func isSysSig*(sig: Signal): bool =
   ## Returns true if `sig` is in the system signal namespace, of either 
