@@ -30,11 +30,12 @@
 ##   of SigSysDataUpdated:
 ##     case val
 ##     of battMv.name:
-##       case readData(battMv)
-##       of {Async, SyncFresh}(mv): showVoltage(mv)
-##       of SyncStale(mv): showOldVoltage(mv)
-##       of SyncTimedOut(mv): showCrossedOutVoltage(mv)
-##       of DataNone: showNoVoltage()
+##       let mv = readData(battMv)
+##       case mv.state
+##       of DataStateAsync, DataStateSyncFresh: showVoltage(mv.value)
+##       of DataStateSyncStale: showOldVoltage(mv.value)
+##       of DataStateSyncTimedOut: showCrossedOutVoltage(mv.value)
+##       of DataStateNone: showNoVoltage()
 ##     else: discard
 ##
 ## A subscriber gets one SigSysDataUpdated each time a publish changes the item's
@@ -46,10 +47,10 @@
 
 import std/[options, strutils, typetraits]
 import proj
-import actr, namespace, signal, syscall
+import actr, data_state, namespace, signal, syscall
 import ../krnl_impl/dataplane
 
-export options, SigSysDataUpdated
+export options, DataState, SigSysDataUpdated
 
 type
   ## How often an item is published.  A SyncData item is published every
@@ -73,12 +74,12 @@ type
     slot: uint32 # the kernel's slot for the item, plus 1; 0 names no item
     nameHash: uint32
 
-  ## The result of reading a data item.  Every state but DataNone carries
-  ## the item's last published value.
+  ## The result of reading a data item: its state, and, in every state but
+  ## DataStateNone, its last published value.
   DataRead*[T] = object
-    case
-    of DataNone: discard
-    of Async, SyncFresh, SyncStale, SyncTimedOut: value*: T
+    case state*: DataState
+    of DataStateNone: discard
+    else: value*: T
 
 proc `=copy`*[T](dst: var DataPublisher[T], src: DataPublisher[T]) {.error.}
 proc `=dup`*[T](src: DataPublisher[T]): DataPublisher[T] {.error.}
@@ -136,16 +137,13 @@ proc subscribeData*[T](actr: ptr Actr, decl: DataDecl[T]) =
   ## If the item already has a value, the actr is notified straight away.
   syscallSubscribeData(actr, decl.nameHash, sizeof(T))
 
-func toDataRead[T](state: DataState, value: T): DataRead[T] =
-  case state
-  of DataStateNone: DataNone()
-  of DataStateAsync: Async(value: value)
-  of DataStateSyncFresh: SyncFresh(value: value)
-  of DataStateSyncStale: SyncStale(value: value)
-  of DataStateSyncTimedOut: SyncTimedOut(value: value)
+func initDataRead[T](state: DataState, value: T): DataRead[T] =
+  result = DataRead[T](state: state)
+  if state != DataStateNone:
+    result.value = value
 
 proc readData*[T](decl: DataDecl[T]): DataRead[T] =
   ## The item's latest value and how old it is.  Any actr may read any item.
   var value: T
   let state = syscallReadData(decl.nameHash, addr value, sizeof(T))
-  toDataRead(state, value)
+  initDataRead(state, value)

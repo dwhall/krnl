@@ -19,7 +19,9 @@
 import std/macros
 import plat, proj
 import krnl_err
-import ../krnl_intf/[actr_set, bitflags, systimer]
+import ../krnl_intf/[actr_set, bitflags, data_state, systimer]
+
+export DataState
 
 const dataAlign* = 4 ## Every item's place in the pool starts on this boundary
 
@@ -29,14 +31,6 @@ when sizeof(EventValue) != sizeof(uint32):
   {.error: "the data plane needs a 32-bit EventValue to carry an item's name".}
 
 type
-  ## An item's state at the moment it is read
-  DataState* = enum
-    DataStateNone ## not registered, or never published
-    DataStateAsync ## published at least once; has no period
-    DataStateSyncFresh ## last published no more than 3 periods ago
-    DataStateSyncStale ## last published more than 3 and up to 5 periods ago
-    DataStateSyncTimedOut ## last published more than 5 periods ago
-
   ## The kernel's record of one data item
   DataRecord* = object
     lastPubTicks: SysTick

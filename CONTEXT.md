@@ -34,7 +34,7 @@ Source: https://github.com/dwhall/krnl
 | `event` | `krnl_intf/event` | Signal + value, published to subscribers or posted to one actr | Working |
 | `krnl_err` | `krnl_intf/krnl_err`, `krnl_impl/krnl_err` | Counts each kind of kernel error since boot; callers are not told | Working |
 | `systimer` | `krnl_intf/systimer`, `krnl_impl/systimer`, `plat/<platform>/timer_<platform>` | 64-bit SysTick; project timers (published after init) and private timers (one actr; one-shot or periodic) | Working |
-| data plane | `krnl_intf/dataplane`, `krnl_impl/dataplane` | Named values one actr publishes and others subscribe to and read; latest value kept in a build-sized kernel pool | Working, not yet tested on hardware |
+| data plane | `krnl_intf/dataplane`, `krnl_intf/data_state`, `krnl_impl/dataplane` | Named values one actr publishes and others subscribe to and read; latest value kept in a build-sized kernel pool | Working, not yet tested on hardware |
 | event queue | `std/deques` | Per-actr FIFO event queue | Working, lightly exercised |
 | actr set | `krnl_intf/actr_set`, `krnl_intf/bitflags` | Bitflags of actr IrqNmbr matching the NVIC pending registers | Working |
 | `plat` | `plat/` | Boot, reset, vector table, RTT debug output, per-MCU support (`nrf52` first) | Working |

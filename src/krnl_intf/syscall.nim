@@ -4,8 +4,7 @@
 ##
 
 import plat, proj, vectortable # vectortable for IrqHandler
-import actr, event, signal, signal_registry
-from ../krnl_impl/dataplane import DataState
+import actr, data_state, event, signal, signal_registry
 import ../krnl_intf/namespace
 type
   SyscallId* = enum

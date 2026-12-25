@@ -4,7 +4,7 @@ import unittest2
 import namespace, proj
 
 # module under test:
-include ../src/krnl_intf/dataplane # to reach private fields and toDataRead
+include ../src/krnl_intf/dataplane # to reach private fields and initDataRead
 
 # Off target a syscall does nothing, so these tests check what the
 # interface builds itself, and the rest at compile time.
@@ -63,25 +63,17 @@ test "an empty DataPublisher SHOULD name no item":
   let pub = default(DataPublisher[uint16])
   check pub.slot == 0
 
-test "readData's states SHOULD each carry the value, except DataNone":
-  proc describe(r: DataRead[uint16]): string =
-    case r
-    of DataNone:
-      "none"
-    of Async(v):
-      "async " & $v
-    of SyncFresh(v):
-      "fresh " & $v
-    of SyncStale(v):
-      "stale " & $v
-    of SyncTimedOut(v):
-      "timed out " & $v
+test "readData's states SHOULD each carry the value, except DataStateNone":
+  for state in DataState:
+    let r = initDataRead(state, 7'u16)
+    check r.state == state
+    if state != DataStateNone:
+      check r.value == 7
 
-  check describe(toDataRead(DataStateNone, 7'u16)) == "none"
-  check describe(toDataRead(DataStateAsync, 7'u16)) == "async 7"
-  check describe(toDataRead(DataStateSyncFresh, 7'u16)) == "fresh 7"
-  check describe(toDataRead(DataStateSyncStale, 7'u16)) == "stale 7"
-  check describe(toDataRead(DataStateSyncTimedOut, 7'u16)) == "timed out 7"
+test "DataRead SHOULD NOT give a value when it has none":
+  let r = initDataRead(DataStateNone, 7'u16)
+  expect FieldDefect:
+    discard r.value
 
 test "the publisher's API SHOULD compile":
   # Compile-only: registerData, publish, subscribeData and readData issue syscalls
