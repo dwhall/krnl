@@ -38,19 +38,19 @@ type
 ## The system timer that keeps the kernel's clock; set only by mainSysTimer()
 # TODO: use not-nil semantics when a future Nim has them (Nimony does now),
 # so the compiler, not the asserts below, proves mainSysTimer() set it.
-var clock: ptr SysTimer
+var sysTmr: SysTimer
 
 proc sysTicks*(): SysTick =
   ## The kernel's clock: the system timer's tick count now
-  assert clock != nil, "mainSysTimer() MUST run before mainKrnl()"
-  clock[].platTimer.getTicks()
+  assert sysTmr.platTimer.getTicks != nil, "mainSysTimer() MUST run before mainKrnl()"
+  sysTmr.platTimer.getTicks()
 
 proc msToSysTicks*(millisecs: uint32): SysTick =
   ## The number of the kernel's clock ticks in `millisecs`.
   ## Callers get the conversion without knowing the platform timer's prescaler:
   ## that detail stays with the PlatTimerIntf that mainSysTimer() was given.
-  assert clock != nil, "mainSysTimer() MUST run before mainKrnl()"
-  clock[].platTimer.toTicks(millisecs, clock[].platTimer.prescaler)
+  assert sysTmr.platTimer.getTicks != nil, "mainSysTimer() MUST run before mainKrnl()"
+  sysTmr.platTimer.toTicks(millisecs, sysTmr.platTimer.prescaler)
 
 proc SigSysTimer*(sigOrd: static uint32): Signal {.compiletime.} =
   ## Returns a signal for the system timer with the given ordinal.
@@ -66,41 +66,41 @@ proc `<`(a, b: TimerInstance): bool =
   ## Imposes order in the heapqueue based on the next timer to expire
   a.nextCallTicks < b.nextCallTicks
 
+proc timerCallback(nowTicks: SysTick): SysTick =
+  ## This is the callback that is called by the platform timer when a timer expires.
+  ## It publishes the signal of the expired timer and returns the next
+  ## absolute tick count for the next timer to expire.
+  # For each timer that has expired, publish its signal.
+  # If the timer is periodic, reschedule it for its next expiration;
+  # TODO: support margins for timer expiration (~5ms worth of ticks?)
+  while sysTmr.timers.len > 0 and sysTmr.timers[0].nextCallTicks <= nowTicks:
+    var expiredTimer = sysTmr.timers.pop()
+    # The event value carries the low 32 bits of the tick count
+    let evnt =
+      Event(sig: expiredTimer.sig, val: EventValue(nowTicks and 0xFFFF_FFFF'u64))
+    publishEvent(evnt)
+    if expiredTimer.periodic:
+      inc expiredTimer.nextCallTicks, expiredTimer.intervalTicks
+      sysTmr.timers.push(expiredTimer)
+  if sysTmr.timers.len > 0:
+    result = sysTmr.timers[0].nextCallTicks
+  else:
+    result = 0.SysTick
+
 proc mainSysTimer*(
-    sysTimer: ptr SysTimer,
     platTimer: sink PlatTimerIntf,
     timerDeclarationList: openArray[SysTimerDecl],
     prescaler: uint32 = 0,
 ) =
-  ## Initializes the system timer with the given platform timer interface.
+  ## Initializes the system timer with the given platform timer interface
+  ## and starts it.
   ## switchToRamVectorTable() MUST be called before this.
   ## This MUST be called before any timers are created or used,
   ## and before mainKrnl().
-
-  proc timerCallback(nowTicks: SysTick): SysTick =
-    ## This is the callback that is called by the platform timer when a timer expires.
-    ## It keeps a reference to the sysTimer,publishes the signal of the expired timer
-    ## and returns the next absolute tick count for the next timer to expire.
-    # For each timer that has expired, publish its signal.
-    # If the timer is periodic, reschedule it for its next expiration;
-    # TODO: support margins for timer expiration (~5ms worth of ticks?)
-    while sysTimer[].timers.len > 0 and sysTimer[].timers[0].nextCallTicks <= nowTicks:
-      var expiredTimer = sysTimer[].timers.pop()
-      # The event value carries the low 32 bits of the tick count
-      let evnt =
-        Event(sig: expiredTimer.sig, val: EventValue(nowTicks and 0xFFFF_FFFF'u64))
-      publishEvent(evnt)
-      if expiredTimer.periodic:
-        inc expiredTimer.nextCallTicks, expiredTimer.intervalTicks
-        sysTimer[].timers.push(expiredTimer)
-    if sysTimer[].timers.len > 0:
-      result = sysTimer[].timers[0].nextCallTicks
-    else:
-      result = 0.SysTick
-
-  sysTimer[].platTimer = platTimer
-  sysTimer[].platTimer.prescaler = prescaler
-  clock = sysTimer
+  ## Discards any timers left from an earlier call, so tests can call it repeatedly.
+  sysTmr.timers.clear()
+  sysTmr.platTimer = platTimer
+  sysTmr.platTimer.prescaler = prescaler
   let now = platTimer.getTicks()
   for i, decl in timerDeclarationList.pairs:
     let
@@ -112,7 +112,7 @@ proc mainSysTimer*(
         sig: decl.sig,
         periodic: true,
       )
-    sysTimer[].timers.push(timer)
+    sysTmr.timers.push(timer)
   # The heap's 0th element is the next timer to expire
-  let firstCallTicks = sysTimer[].timers[0].nextCallTicks
-  sysTimer[].platTimer.startTimer(firstCallTicks, timerCallback, prescaler)
+  let firstCallTicks = sysTmr.timers[0].nextCallTicks
+  sysTmr.platTimer.startTimer(firstCallTicks, timerCallback, prescaler)
