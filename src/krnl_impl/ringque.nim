@@ -7,15 +7,13 @@
 ##
 ## Copyright 2024 Dean Hall See LICENSE for details
 ##
+import krnl_err
 
 type RingQue*[N: static int, T] = object
   buf: array[N, T]
   count: range[0 .. N]
   readIdx: range[0 .. N]
   writeIdx: range[0 .. N]
-
-let qFullIndexDefect = newException(IndexDefect, "Queue is full")
-let qEmptyIndexDefect = newException(IndexDefect, "Queue is empty")
 
 proc newRingQue*(n: static int, t: typedesc): auto =
   ## Creates a new RingQue of size n and type t
@@ -30,7 +28,7 @@ proc add*[N, T](self: var RingQue[N, T], item: sink T) {.inline.} =
   ## Adds the item to the writeIdx position of the queue,
   ## then moves the writeIdx.
   if self.full:
-    raise qFullIndexDefect
+    recordKrnlErr(ErrEventQueueFull)
   self.buf[self.writeIdx.int] = item
   if self.writeIdx == 0:
     self.writeIdx = N
@@ -42,7 +40,7 @@ proc pop*[N, T](self: var RingQue[N, T]): T {.inline.} =
   ## Removes and returns the item at the readIdx position of the queue,
   ## then moves the readIdx.
   if self.count == 0:
-    raise qEmptyIndexDefect
+    recordKrnlErr(ErrEventQueueEmpty)
   result = self.buf[self.readIdx.int]
   if self.readIdx == 0:
     self.readIdx = N

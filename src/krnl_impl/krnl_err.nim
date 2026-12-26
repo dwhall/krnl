@@ -13,6 +13,8 @@ type
   ## Kinds of error the kernel counts.  Each has a counter (see krnlErrCnt).
   ## Each is named Err<Topic><Detail>, e.g. ErrMsgStaleHandle.
   KrnlErr* = enum
+    ErrEventQueueEmpty ## attempt to pop an actr's event queue when it is empty
+    ErrEventQueueFull ## attempt to add an event to an actr's event queue when it is full
     ErrMsgNoReceiver ## no actr is registered under a message's receiver name
     ErrMsgStaleHandle ## a message handle's generation does not match its block
     ErrMsgNoBlock ## no message pool has blocks big enough for the message

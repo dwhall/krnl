@@ -3,9 +3,10 @@
 ## KRNL Actr operations
 ##
 
-import std/[deques, strutils]
+import std/strutils
 import armv7m/core
 import plat, proj
+import ringque
 import ../krnl_intf/[effects, event, namespace, signal]
 
 type
@@ -27,7 +28,7 @@ type
   ## (which may postEvent to the actr) rather than preempting it.
   Actr* = object of RootObj
     eventHandler: EventHandler[Actr]
-    eventQueue: Deque[Event]
+    eventQueue: RingQue[proj.actrEventQueCap(), Event]
     # children: seq[Actr] # TODO: future work
     name: ActrName
     irqNmbr: IrqNmbr
@@ -68,7 +69,7 @@ proc initActr*[T: Actr](
   ## The irqNmbr field is set when the Actr is registered with the kernel.
   ## Casting the handler to EventHandler[Actr] is safe because
   ## a var T is passed as a pointer and T's Actr part is at offset 0.
-  self.eventQueue = initDeque[Event](eventQueCap)
+  #self.eventQueue = newRingQue(proj.actrEventQueCap(), Event)
   self.priority = priority
   self.eventHandler = cast[EventHandler[Actr]](handler)
   ## Hashes "<package>.<module>.<name>" into an ActrName and validates it at compile time
@@ -100,14 +101,14 @@ func `irqNmbr=`*(self: var Actr, nmbr: IrqNmbr) =
 func name*(self: Actr): ActrName =
   self.name
 
-func popEvent*(self: var Actr): Event =
+proc popEvent*(self: var Actr): Event =
   ## Pops the next event from the actr's event queue
   ## NOTE: The caller MUST be in a critical section in privileged mode
   if self.eventQueue.len == 0: ## TODO: apply unified error handling instead
     return default(Event)
-  self.eventQueue.popLast()
+  self.eventQueue.pop()
 
-func takeEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
+proc takeEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
   ## Pops the next event to dispatch and tells whether more remain queued.
   ## The NVIC's pending flag is one bit, so posts made while the actr is
   ## already pending collapse into one dispatch: when `more` is true the
@@ -116,7 +117,7 @@ func takeEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
   result.evnt = self.popEvent()
   result.more = self.eventQueue.len > 0
 
-func addEvent*(self: var Actr, e: sink Event) =
+proc addEvent*(self: var Actr, e: sink Event) =
   ## Adds an event to the actr's event queue
   ## NOTE: The caller MUST be in a critical section in privileged mode
-  self.eventQueue.addFirst(e)
+  self.eventQueue.add(e)
