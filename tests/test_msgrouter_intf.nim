@@ -12,12 +12,8 @@ include ../src/krnl_intf/msgrouter # to reach MsgHandle.raw
 # krnl_impl/msgrouter directly and check the rest at compile time.
 
 type
-  LedMsgKind = enum
-    LedSetBlinkRate
-    LedSetColor
-
   LedMsg = object
-    case kind: LedMsgKind
+    case
     of LedSetBlinkRate:
       rate: uint16
     of LedSetColor:
@@ -29,7 +25,7 @@ const ledActrName = ActrName(NS32"app.led.led".uint32)
 proc sendMsgSetBlinkRate(rate: uint16) =
   ## A function in the LED actr's _intf module
   var msg = allocMsg(LedMsg)
-  msg[LedMsg] = LedMsg(kind: LedSetBlinkRate, rate: rate)
+  msg[LedMsg] = LedSetBlinkRate(rate: rate)
   sendMsg(ledActrName, msg)
 
 var blinkRate: uint16
@@ -40,10 +36,10 @@ proc ledHandler(
   ## The LED actr's EventHandler
   if sig == SigSysMsgRcvd:
     let msg = takeMsg(val)
-    case msg[LedMsg].kind
-    of LedSetBlinkRate:
-      blinkRate = msg[LedMsg].rate
-    of LedSetColor:
+    case msg[LedMsg]
+    of LedSetBlinkRate(rate):
+      blinkRate = rate
+    of LedSetColor(rgb):
       discard
     RetHandled
   else:
@@ -66,11 +62,19 @@ test "allocMsg SHOULD reject a message too big for every pool":
 test "a message SHOULD be built and read in place in its block":
   initMsgPools()
   var msg = MsgHandle(raw: allocMsgBlock(sizeof(LedMsg)))
-  msg[LedMsg] = LedMsg(kind: LedSetColor, rgb: [1'u8, 2, 3])
-  check msg[LedMsg].kind == LedSetColor
-  check msg[LedMsg].rgb == [1'u8, 2, 3]
-  msg[LedMsg].rgb[0] = 9
-  check cast[ptr LedMsg](msgAddr(msg.raw)).rgb[0] == 9
+  msg[LedMsg] = LedSetColor(rgb: [1'u8, 2, 3])
+  case msg[LedMsg]
+  of LedSetColor(rgb):
+    check rgb == [1'u8, 2, 3]
+    rgb[0] = 9
+  else:
+    discard
+  let m = cast[ptr LedMsg](msgAddr(msg.raw))
+  case m[]
+  of LedSetColor(rgb):
+    check rgb[0] == 9
+  else:
+    discard
 
 test "takeMsg SHOULD own the handle that came as the event's value":
   let msg = takeMsg(EventValue(0x1234_5678))
