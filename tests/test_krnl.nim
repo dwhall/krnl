@@ -9,11 +9,10 @@ import krnl
 test "the Krnl type SHOULD exist":
   check declared Krnl
 
-test "initKrnl SHOULD accept a ptr Krnl":
+test "initKrnl SHOULD compile for the host":
   # Compile-only: initKrnl writes core registers and reads the
   # linker-provided c_vectorTable, so it cannot run on the host
-  var k: Krnl
-  check compiles initKrnl(addr k)
+  check compiles initKrnl()
 
 test "mainKrnl SHOULD compile for the host":
   # Compile-only: it writes CONTROL and issues a syscall

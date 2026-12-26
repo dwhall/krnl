@@ -42,8 +42,8 @@ const
 # The non-volatile Vector Table used at power-on-reset; from vector_table.c
 let c_vectorTable {.importc: "c_vectorTable".}: VectorTable
 
-## One shared mutable reference set only by krnl.init()
-var k: ptr Krnl
+## The one kernel instance; initKrnl() initializes it
+var k: Krnl
 
 # Forward decls
 proc setNvicPriority(
@@ -52,10 +52,9 @@ proc setNvicPriority(
 
 proc setPriority(irqNmbr: IrqNmbr, prio: ActrPriority)
 
-proc initKrnl*(self: ptr Krnl) {.tags: [PrivilegedModeEffect].} =
-  ## Saves a reference to the Krnl and COPIES the non-vol vector table to RAM
+proc initKrnl*() {.tags: [PrivilegedModeEffect].} =
+  ## Initializes the kernel and COPIES the non-vol vector table to RAM
   ## This is called before switchToRamVectorTable()
-  k = self # this should be the ONLY place where k is set
   k.vectorTable = c_vectorTable
   initKrnlErrs()
   initMsgPools()
