@@ -144,7 +144,6 @@ proc panicNoRoom() {.noreturn.} =
   recordKrnlErr(ErrDataNoRoom)
   if outOfMemHook != nil:
     outOfMemHook()
-  raiseAssert "KRNL's data pool has no room for another item"
 
 proc findSlot(name: uint32): int =
   ## The slot of the record named `name`, or -1

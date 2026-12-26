@@ -119,7 +119,6 @@ proc panicNoBlock() {.noreturn.} =
   recordKrnlErr(ErrMsgNoBlock)
   if outOfMemHook != nil:
     outOfMemHook()
-  raiseAssert "KRNL has no message block to fit the message"
 
 proc allocMsgBlock*(msgSz: int): uint32 =
   ## Takes a block from the smallest pool whose blocks hold `msgSz` bytes
