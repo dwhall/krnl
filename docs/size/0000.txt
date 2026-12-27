@@ -1,0 +1,44 @@
+KRNL module sizes in bytes, 2026-12-26
+ARMv7-M (Cortex-M4F), release build, Nim 2.4.2, GCC 14.3.1
+.text includes read-only data.  Inlined code counts for the module that wrote it.
+0 0 0: the module generates no code of its own, or tests/size/size_main.nim doesn't use it.
+
+Module                            .text   .data    .bss
+-------------------------------  ------  ------  ------
+krnl_impl/actr                      374       0       0
+krnl_impl/actr_set                   74       0       0
+krnl_impl/dataplane                 876       0      24
+krnl_impl/krnl                     1170       0     512
+krnl_impl/krnl_err                   36       0      36
+krnl_impl/msgrouter                 588       0     472
+krnl_impl/ringque                   128       0       0
+krnl_impl/signal_registry           104       0       0
+krnl_impl/syscall                   492       0       0
+krnl_impl/systimer                  504       0      44
+krnl_intf/actr                        0       0       0
+krnl_intf/actr_set                    0       0       0
+krnl_intf/awsm                     3332      28       0
+krnl_intf/bitflags                  162       0       0
+krnl_intf/data_state                  0       0       0
+krnl_intf/dataplane                 196       0       0
+krnl_intf/effects                     0       0       0
+krnl_intf/event                       0       0       0
+krnl_intf/msgrouter                  28       0       0
+krnl_intf/namespace                   0       0       0
+krnl_intf/signal                      0       0       0
+krnl_intf/signal_registry             0       0       0
+krnl_intf/syscall                   466       0       0
+krnl_intf/systimer                   46       0       0
+plat/boot                            72       0       0
+plat/debug_rtt                       12       0       0
+plat/nrf52/adc_nrf52                  0       0       0
+plat/nrf52/plat_nrf52                 6       0       0
+plat/nrf52/timer_nrf52              782       0      16
+plat/nrf52/vector_table_nrf52.c     258       0       0
+plat/plat                            30       0       0
+plat/reset                           84       0       0
+plat/std.c                           40       0       4
+plat/stubs.c                         24       0       0
+plat/vectortable                     34       0       0
+-------------------------------  ------  ------  ------
+Total                              9918      28    1108

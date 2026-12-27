@@ -76,6 +76,11 @@ KRNL is built for hardware only from a project, whose `config.nims` supplies:
 - `-d:rttPath=<abs path>` to a SEGGER RTT checkout for `debug` builds (default: `deps/RTT` beside krnl).
   `debug_rtt` also needs the `pathX` package (see `krnl.nimble`).
 
+Module sizes: `nim modsize` compiles `tests/size/size_main.nim` for ARMv7-M and saves each
+module's `.text`, `.data` and `.bss` to `docs/size/<nnnn>.txt`, numbered one higher than the last.
+It needs the project's `nrf52840` package in `../svd`. Import new modules in `size_main.nim`, and
+call what they add to the API, so they are counted.
+
 ## Testing
 - unittest2; tests are `tests/test_*.nim` (`*.nim.disable` are parked). Prefer TDD for new code.
 - Run `nim test` (task in `config.nims`; compiles each test with `--skipParentCfg`).

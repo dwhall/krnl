@@ -1,4 +1,5 @@
 import std/[os, strutils]
+import "tools/module_sizes.nims"
 
 proc testPath(f: string): string =
   ## Nim puts the project dir, as spelled, in every generated C file;
@@ -31,3 +32,7 @@ task test, "run unit tests":
     if exitCode == 0 or expectedErr notin output:
       echo output
       quit("FAILED: " & testFile & " expected compile error: " & expectedErr)
+
+task modsize, "save each module's ARMv7-M .text, .data and .bss sizes to docs/size/<nnnn>.txt":
+  # Not named `size`: a parent project's task of the same name would run instead
+  saveModuleSizes(thisDir())
