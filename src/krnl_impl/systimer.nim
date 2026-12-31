@@ -102,7 +102,7 @@ proc mainSysTimer*(
   sysTmr.platTimer = platTimer
   sysTmr.platTimer.prescaler = prescaler
   let now = platTimer.getTicks()
-  for i, decl in timerDeclarationList.pairs:
+  for decl in timerDeclarationList:
     let
       intervalTicks = platTimer.toTicks(decl.intervalMs, prescaler)
       firstCallTicks = now + intervalTicks
