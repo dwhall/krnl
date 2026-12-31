@@ -27,8 +27,10 @@ proc add*[N, T](self: var RingQue[N, T], item: sink T) {.inline.} =
   ## Raises an IndexDefect if the queue is already full.
   ## Adds the item to the writeIdx position of the queue,
   ## then moves the writeIdx.
+  ## TODO: .require self.count < N
   if self.full:
     recordKrnlErr(ErrEventQueueFull)
+    return
   self.buf[self.writeIdx.int] = item
   if self.writeIdx == 0:
     self.writeIdx = N
@@ -39,8 +41,10 @@ proc pop*[N, T](self: var RingQue[N, T]): T {.inline.} =
   ## Raises an IndexDefect if the queue is already empty.
   ## Removes and returns the item at the readIdx position of the queue,
   ## then moves the readIdx.
-  if self.count == 0:
+  ## TODO: .require self.count > 0
+  if self.count <= 0:
     recordKrnlErr(ErrEventQueueEmpty)
+    return default(T)
   result = self.buf[self.readIdx.int]
   if self.readIdx == 0:
     self.readIdx = N
@@ -59,7 +63,7 @@ func clear*[N, T](self: var RingQue[N, T]) {.inline.} =
 
 func full*[N, T](self: RingQue[N, T]): bool {.inline.} =
   ## Returns whether the buffer is completely full
-  self.count == N
+  self.count >= N
 
 proc `=copy`[N, T](
   dst: var RingQue[N, T], src: RingQue[N, T]
