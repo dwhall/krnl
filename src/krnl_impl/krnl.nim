@@ -148,25 +148,26 @@ proc dispatchReturnSvc*() {.noconv, asmNoStackFrame, tags: [PrivilegedModeEffect
 proc dispatchIsrBody(
     ctx: ptr DispatchFrame, irqNmbr: IrqNmbr
 ) {.noconv, tags: [PrivilegedModeEffect].} =
-  ## Pops the actr's next event from its queue and fills in ctx so that
-  ## dispatchIsr's exception return calls the actr's eventHandler
-  ## with the event and then returns into dispatchReturn.
-  const xpsrThumbOnly = 0x01000000'u32 # xPSR.T set; IPSR, IT/ICI and flags cleared
+  ## Processes the actr's next event from its queue
+
   # Actrs are less urgent than every other exception, so a dispatchIsr only
   # interrupts Thread mode or another (less urgent) dispatchIsr, both on MSP.
   assert (ctx.excReturn and 0x4'u32) == 0, "dispatchIsr interrupted a PSP context"
   assert k.actrRegistry[irqNmbr] != nil, "Actr not registered"
-  let actr = k.actrRegistry[irqNmbr]
-  var (evnt, more) = actr[].takeEvent()
-  if more:
-    # Entry to this isr cleared the IRQ's single pending bit, so posts that
-    # arrived while it was pending left events with nothing to dispatch them.
-    # Pend it again: BASEPRI masks it until this eventHandler returns.
+  let
+    actr = k.actrRegistry[irqNmbr]
+    (poppedEvnt, moreEvents) = actr[].popEvent()
+  if moreEvents:
     sig.SIG.STIR.INTID(irqNmbr.uint32)
-  if evnt.sig == SigSysMsgRcvd and not isLive(evnt.val.uint32):
-    # Drop the message but still run the handler, with an event it ignores
+
+  # If the received message is stale, drop it but still run the handler with an event it ignores.
+  var evnt: Event = poppedEvnt
+  if poppedEvnt.sig == SigSysMsgRcvd and not isLive(poppedEvnt.val.uint32):
     recordKrnlErr(ErrMsgStaleHandle)
     evnt = Event(sig: SigSysEmpty)
+
+  # Set the context frame so that returning from dispatchIsr() calls the actr's
+  # eventHandler with the event and then returns into dispatchReturn.
   ctx.frame.r0 = cast[uint32](actr)
   ctx.frame.r1 = evnt.sig.uint32
   ctx.frame.r2 = evnt.val
@@ -174,7 +175,9 @@ proc dispatchIsrBody(
   ctx.frame.r12 = 0
   ctx.frame.lr = cast[uint32](dispatchReturn)
   ctx.frame.pc = cast[uint32](actr[].eventHandler) and not 1'u32
+  const xpsrThumbOnly = 0x01000000'u32 # xPSR.T set; IPSR, IT/ICI and flags cleared
   ctx.frame.xpsr = xpsrThumbOnly
+
   # Run-to-completion: mask this actr and all less urgent actrs while
   # its eventHandler runs; more urgent actrs may still preempt (nest).
   ctx.savedBasepri = BASEPRI.read().uint32

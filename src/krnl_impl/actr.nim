@@ -101,20 +101,11 @@ func `irqNmbr=`*(self: var Actr, nmbr: IrqNmbr) =
 func name*(self: Actr): ActrName =
   self.name
 
-proc popEvent*(self: var Actr): Event =
-  ## Pops the next event from the actr's event queue
+proc popEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
+  ## Returns a (2)-tuple of the next event and whether more events remain queued.
   ## NOTE: The caller MUST be in a critical section in privileged mode
-  if self.eventQueue.len == 0: ## TODO: apply unified error handling instead
-    return default(Event)
-  self.eventQueue.pop()
-
-proc takeEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
-  ## Pops the next event to dispatch and tells whether more remain queued.
-  ## The NVIC's pending flag is one bit, so posts made while the actr is
-  ## already pending collapse into one dispatch: when `more` is true the
-  ## dispatcher MUST pend the actr's IRQ again or the rest stay queued.
-  ## NOTE: The caller MUST be in a critical section in privileged mode
-  result.evnt = self.popEvent()
+  ## TODO: apply unified error handling?
+  result.evnt = self.eventQueue.pop()
   result.more = self.eventQueue.len > 0
 
 proc addEvent*(self: var Actr, e: sink Event) =
