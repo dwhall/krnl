@@ -279,7 +279,7 @@ proc setPriority(irqNmbr: IrqNmbr, prio: ActrPriority) =
   ## Sets the priority of the interrupt associated with an actr
   setNvicPriority(irqNmbr, prio) # implicitly converts ActrPriority
 
-proc subscribe*(actr: ptr Actr, sig: Signal) =
+proc subscribeToSig*(actr: ptr Actr, sig: Signal) =
   ## Subscribes an already-registered actr to a published signal.
   assert actr != nil and actr in k.actrRegistry
   k.sigRegistry.subscribe(sig, actr[].irqNmbr)

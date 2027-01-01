@@ -12,7 +12,7 @@ type
     SyscallRegisterActr
     SyscallRegisterSignals # SyscallEnableTimerEvent # How to catch the event (no name)?
     SyscallRegisterIrqHandler
-    SyscallSubscribe
+    SyscallSubscribeToSig
     SyscallPostEvent
     SyscallPublishEvent
     SyscallInitActrs
@@ -36,7 +36,7 @@ type
     of SyscallRegisterIrqHandler:
       irqNmbr*: IrqNmbr
       irqHandler*: IrqHandler
-    of SyscallSubscribe:
+    of SyscallSubscribeToSig:
       actrAddr1*: ptr Actr
       sig*: Signal
     of SyscallPublishEvent:
@@ -71,9 +71,9 @@ type
 
   SyscallResult* = object
     case syscallId*: SyscallId
-    of SyscallInvalid, SyscallRegisterActr, SyscallRegisterIrqHandler, SyscallSubscribe,
-        SyscallPostEvent, SyscallPublishEvent, SyscallInitActrs, SyscallPostMsg,
-        SyscallFreeMsg, SyscallPublishData, SyscallSubscribeData:
+    of SyscallInvalid, SyscallRegisterActr, SyscallRegisterIrqHandler,
+        SyscallSubscribeToSig, SyscallPostEvent, SyscallPublishEvent, SyscallInitActrs,
+        SyscallPostMsg, SyscallFreeMsg, SyscallPublishData, SyscallSubscribeData:
       discard
     of SyscallRegisterSignals:
       token*: SigPubToken
@@ -122,8 +122,8 @@ proc syscallRegisterIrqHandler*(irqNmbr: IrqNmbr, irqHandler: IrqHandler) =
   )
   discard syscall(addr args)
 
-proc syscallSubscribe*(actr: ptr Actr, sig: Signal) =
-  let args = SyscallArgs(syscallId: SyscallSubscribe, actrAddr1: actr, sig: sig)
+proc syscallSubscribeToSig*(actr: ptr Actr, sig: Signal) =
+  let args = SyscallArgs(syscallId: SyscallSubscribeToSig, actrAddr1: actr, sig: sig)
   discard syscall(addr args)
 
 proc syscallPostEvent*(actr: ptr Actr, event: Event) =
