@@ -284,7 +284,7 @@ proc subscribeToSig*(actr: ptr Actr, sig: Signal) =
   assert actr != nil and actr in k.actrRegistry
   k.sigRegistry.subscribe(sig, actr[].irqNmbr)
 
-proc unsubscribe*(actr: ptr Actr, sig: Signal) =
+proc unsubscribeFromSig*(actr: ptr Actr, sig: Signal) =
   ## Unsubscribes an actr from a signal.
   assert actr != nil and actr in k.actrRegistry
   k.sigRegistry.unsubscribe(sig, actr[].irqNmbr)
