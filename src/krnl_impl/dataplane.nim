@@ -138,10 +138,11 @@ template declareDataPool*() =
     krnlDataRecords: array[dataPoolSz.slotCnt, DataRecord]
   initDataPlane(krnlDataPool, krnlDataRecords)
 
-proc panicNoRoom() {.noreturn.} =
+proc panicNoRoom() =
+  ## Counts the error and calls the project's out-of-memory hook, if any.
   ## Running out of pool is a sizing error: every item needs a declareData,
   ## and actrs loaded at runtime need room from proj.dataPoolSpare().
-  recordKrnlErr(ErrDataNoRoom)
+  recordKrnlErr(ErrDataPanicNoRoom)
   if outOfMemHook != nil:
     outOfMemHook()
 
@@ -153,9 +154,11 @@ proc findSlot(name: uint32): int =
   -1
 
 proc newSlot(name: uint32, size: int): int =
-  ## Takes a fresh record for an item that has no publisher yet
+  ## Takes a fresh record for an item that has no publisher yet.
+  ## Returns its slot, or -1 if every record is taken.
   if recordCnt == recordCap:
     panicNoRoom()
+    return -1
   result = recordCnt
   inc recordCnt
   records[result] = DataRecord(name: name, size: size.uint16)
@@ -183,14 +186,16 @@ func stateAt(rec: DataRecord, now: SysTick): DataState =
 
 proc registerDataItem*(name: uint32, size: int, periodTicks: SysTick): int =
   ## Gives the item named `name` a publisher and a place in the pool.
-  ## Returns the item's slot, or -1 if the item already has a publisher
-  ## or was subscribed to with a type of a different size.
+  ## Returns the item's slot, or -1 if the item already has a publisher,
+  ## was subscribed to with a type of a different size, or does not fit.
   if name == 0:
     recordKrnlErr(ErrDataBadHandle)
     return -1
   result = findSlot(name)
   if result < 0:
     result = newSlot(name, size)
+    if result < 0:
+      return
   elif records[result].registered:
     recordKrnlErr(ErrDataDupName)
     return -1
@@ -202,6 +207,7 @@ proc registerDataItem*(name: uint32, size: int, periodTicks: SysTick): int =
     let roomNeeded = roundUpToAlign(size)
     if poolUsed + roomNeeded > poolCap:
       panicNoRoom()
+      return -1
     rec.offset = poolUsed.uint32
     poolUsed += roomNeeded
     rec.placed = true
@@ -241,11 +247,14 @@ proc subscribeDataItem*(name: uint32, size: int, irqNmbr: IrqNmbr): bool =
   ## Subscribes the actr with `irqNmbr` to the item named `name`, which need
   ## not be registered yet.  Returns true if the item already has a value,
   ## so the new subscriber is to be notified straight away.
+  ## Subscribes nothing if the sizes differ or every record is taken.
   if name == 0:
     return false
   var slot = findSlot(name)
   if slot < 0:
     slot = newSlot(name, size)
+    if slot < 0:
+      return false
   elif records[slot].size.int != size:
     recordKrnlErr(ErrDataSzMismatch)
     return false

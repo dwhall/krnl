@@ -146,7 +146,7 @@ proc syscallInitActrs*() =
 
 proc syscallAllocMsg*(msgSz: int): uint32 =
   ## The kernel takes a block of at least `msgSz` bytes from its message pools
-  ## and returns the handle that names it.
+  ## and returns the handle that names it, or 0 if it has no block to give.
   let args = SyscallArgs(syscallId: SyscallAllocMsg, msgSz: msgSz)
   syscall(addr args).msg
 
@@ -165,7 +165,8 @@ proc syscallFreeMsg*(msg: uint32) =
 
 proc syscallRegisterData*(name: uint32, size: int, periodMs: uint32): int =
   ## The kernel gives the item a publisher and a place in the data pool and
-  ## returns the item's slot, or -1 if the item already has a publisher.
+  ## returns the item's slot, or -1 if the item already has a publisher
+  ## or does not fit.
   let args = SyscallArgs(
     syscallId: SyscallRegisterData, dataName: name, dataSz: size, periodMs: periodMs
   )

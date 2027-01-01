@@ -25,6 +25,8 @@ const ledActrName = ActrName(NS32"app.led.led".uint32)
 proc sendMsgSetBlinkRate(rate: uint16) =
   ## A function in the LED actr's _intf module
   var msg = allocMsg(LedMsg)
+  if msg.isEmpty:
+    return
   msg[LedMsg] = LedSetBlinkRate(rate: rate)
   sendMsg(ledActrName, msg)
 
@@ -75,6 +77,12 @@ test "a message SHOULD be built and read in place in its block":
     check rgb[0] == 9
   else:
     discard
+
+test "isEmpty SHOULD be true only for a handle that owns no message":
+  initMsgPools()
+  for i in 1 .. 2:
+    check not MsgHandle(raw: allocMsgBlock(32)).isEmpty
+  check MsgHandle(raw: allocMsgBlock(32)).isEmpty # the pool is used up
 
 test "takeMsg SHOULD own the handle that came as the event's value":
   let msg = takeMsg(EventValue(0x1234_5678))

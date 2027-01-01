@@ -101,12 +101,12 @@ func `irqNmbr=`*(self: var Actr, nmbr: IrqNmbr) =
 func name*(self: Actr): ActrName =
   self.name
 
-proc popEvent*(self: var Actr): tuple[evnt: Event, more: bool] =
+proc popEvent*(self: var Actr): tuple[evnt: Event, moreEvents: bool] =
   ## Returns a (2)-tuple of the next event and whether more events remain queued.
   ## NOTE: The caller MUST be in a critical section in privileged mode
   ## TODO: apply unified error handling?
   result.evnt = self.eventQueue.pop()
-  result.more = self.eventQueue.len > 0
+  result.moreEvents = self.eventQueue.len > 0
 
 proc addEvent*(self: var Actr, e: sink Event) =
   ## Adds an event to the actr's event queue

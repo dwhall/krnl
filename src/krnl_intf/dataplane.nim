@@ -119,7 +119,8 @@ func name*[T](decl: DataDecl[T]): EventValue =
 
 proc registerData*[T](decl: DataDecl[T]): Option[DataPublisher[T]] =
   ## Makes the calling actr the item's one publisher.  Returns no handle if
-  ## the item already has a publisher; the kernel counts that as an error.
+  ## the item already has a publisher or the data pool has no room for it;
+  ## the kernel counts that as an error.
   let slot = syscallRegisterData(decl.nameHash, sizeof(T), decl.periodMs)
   if slot >= 0:
     some(DataPublisher[T](slot: uint32(slot + 1), nameHash: decl.nameHash))

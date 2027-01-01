@@ -77,23 +77,29 @@ test "the generation SHOULD skip 0 when it wraps":
   check nextGen(1) == 2
   check nextGen(high(uint16)) == 1
 
-test "an empty pool SHOULD call the out-of-memory hook and panic":
+test "an empty pool SHOULD call the out-of-memory hook and return no handle":
   var hookCalled {.global.} = false
   proc onOutOfMem() =
     hookCalled = true
   outOfMemHook = onOutOfMem
+  initKrnlErrs()
   initMsgPools()
+  let first = allocMsgBlock(32)
   discard allocMsgBlock(32)
-  discard allocMsgBlock(32)
-  expect AssertionDefect:
-    discard allocMsgBlock(32) # does not fall back to another pool
+  check allocMsgBlock(32) == 0 # does not fall back to another pool
   check hookCalled
   outOfMemHook = nil
+  check krnlErrCnt(ErrMsgPanicNoBlock) == 1
+  check freeCnt == [3, 0]
+  freeMsg(first) # the pool recovers once a block is freed
+  check isLive(allocMsgBlock(32))
 
-test "a message too big for every pool SHOULD panic":
+test "a message too big for every pool SHOULD return no handle":
+  initKrnlErrs()
   initMsgPools()
-  expect AssertionDefect:
-    discard allocMsgBlock(maxMsgSz + 1)
+  check allocMsgBlock(maxMsgSz + 1) == 0
+  check krnlErrCnt(ErrMsgPanicNoBlock) == 1
+  check freeCnt == [3, 2]
 
 test "each pool SHOULD record its high-water mark":
   initMsgPools()

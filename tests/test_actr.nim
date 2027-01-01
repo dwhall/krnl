@@ -31,7 +31,7 @@ test "SHOULD be able to add an event":
   a.addEvent(Event(sig: s, val: 880))
   a.addEvent(Event(sig: s, val: 881))
   a.addEvent(Event(sig: s, val: 882))
-  let e = a.popEvent()
+  let e = a.popEvent().evnt
   check e.val == 880
 
 test "SHOULD be able to pop an event":
@@ -42,30 +42,30 @@ test "SHOULD be able to pop an event":
   a.addEvent(Event(sig: s, val: 991))
   a.addEvent(Event(sig: s, val: 992))
   discard a.popEvent()
-  let e = a.popEvent()
+  let e = a.popEvent().evnt
   check e.val == 991
 
-test "takeEvent SHOULD pop the oldest event":
+test "popEvent SHOULD pop the oldest event":
   let s = Sig("a.b.c", 123)
   var a: Actr
   a.initActr("app.test.a", 3, 5.ActrPriority, nil)
   a.addEvent(Event(sig: s, val: 770))
   a.addEvent(Event(sig: s, val: 771))
-  check a.takeEvent().evnt.val == 770
+  check a.popEvent().evnt.val == 770
 
-test "takeEvent SHOULD report whether more events remain":
+test "popEvent SHOULD report whether more events remain":
   let s = Sig("a.b.c", 123)
   var a: Actr
   a.initActr("app.test.a", 3, 5.ActrPriority, nil)
   a.addEvent(Event(sig: s, val: 1))
   a.addEvent(Event(sig: s, val: 2))
-  check a.takeEvent().more
-  check not a.takeEvent().more
+  check a.popEvent().moreEvents
+  check not a.popEvent().moreEvents
 
 test "every event posted before dispatch SHOULD be dispatched (issue #1)":
   # Models the NVIC: an IRQ's pending flag is one bit, so several posts
   # before dispatch pend it once, and dispatchIsr's entry clears it.
-  # Dispatch pends again only when takeEvent reports more remain.
+  # Dispatch pends again only when popEvent reports more remain.
   let s = Sig("a.b.c", 123)
   var a: Actr
   a.initActr("app.test.a", 4, 5.ActrPriority, nil)
@@ -76,7 +76,7 @@ test "every event posted before dispatch SHOULD be dispatched (issue #1)":
   var handled: seq[uint32]
   while pending:
     pending = false # exception entry clears the pending bit
-    let (evnt, more) = a.takeEvent()
+    let (evnt, more) = a.popEvent()
     if more:
       pending = true # dispatchIsrBody re-pends the IRQ
     handled.add evnt.val

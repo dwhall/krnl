@@ -14,6 +14,8 @@
 ##
 ##   proc sendMsgSetBlinkRate*(rate: uint16) =
 ##     var msg = allocMsg(LedMsg)
+##     if msg.isEmpty: # out of message memory
+##       return
 ##     msg[LedMsg] = LedMsg(kind: LedSetBlinkRate, rate: rate)
 ##     sendMsg(ledActrName, msg)
 ##
@@ -55,6 +57,7 @@ proc `=dup`*(src: MsgHandle): MsgHandle {.error.}
 
 proc allocMsg*(T: typedesc): MsgHandle =
   ## Gets a block big enough for a T from the kernel.
+  ## The handle is empty if no block is free: check `isEmpty` before using it.
   ## Its contents are undefined until the sender assigns a whole T.
   static:
     assert supportsCopyMem(T), "a message is plain data: no ref, seq or string"
@@ -62,8 +65,13 @@ proc allocMsg*(T: typedesc): MsgHandle =
     assert alignof(T) <= msgAlign
   MsgHandle(raw: syscallAllocMsg(sizeof(T)))
 
+func isEmpty*(msg: MsgHandle): bool =
+  ## True if the handle owns no message, such as when `allocMsg` found no free block
+  msg.raw == 0
+
 proc `[]`*[T](msg: MsgHandle, _: typedesc[T]): var T =
-  ## The message, in place in its block, as a T
+  ## The message, in place in its block, as a T.
+  ## The handle MUST NOT be empty: builds without assertions don't check.
   cast[ptr T](msgAddr(msg.raw))[]
 
 proc sendMsg*(dst: ActrName, msg: sink MsgHandle) =

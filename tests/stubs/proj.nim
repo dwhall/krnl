@@ -4,6 +4,10 @@
 
 type EventValue* = uint32
 
+func actrEventQueCap*(): int {.compileTime.} =
+  ## The most events that can be queued for any actr
+  8
+
 func msgPoolCnfg*(): array[2, tuple[blockSz, blockCnt: int]] {.compileTime.} =
   ## Message pools, smallest blocks first
   [(blockSz: 8, blockCnt: 3), (blockSz: 32, blockCnt: 2)]

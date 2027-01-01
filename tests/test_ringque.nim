@@ -1,6 +1,6 @@
 import unittest2
 
-import ringque
+import krnl_err, ringque
 
 suite "test RingQue, the circular queue module":
   test "declaring a RingQue SHOULD work":
@@ -23,14 +23,18 @@ suite "test RingQue, the circular queue module":
     q.add(3)
     check q.len == 3
 
-  test "add() SHOULD assert if the queue is full":
+  test "add() SHOULD drop the item and count an error if the queue is full":
     var q = RingQue[4, int]()
     q.add(1)
     q.add(2)
     q.add(3)
     q.add(4)
-    expect IndexDefect:
-      q.add(5)
+    initKrnlErrs()
+    q.add(5)
+    check krnlErrCnt(ErrEventQueueFull) == 1
+    check q.len == 4
+    for expected in 1 .. 4:
+      check q.pop() == expected
 
   test "add() SHOULD allow wrap-around behavior to work correctly":
     var q = RingQue[4, int]()
@@ -51,10 +55,12 @@ suite "test RingQue, the circular queue module":
     discard q.pop()
     check q.len == 2
 
-  test "pop() SHOULD assert if the queue is empty":
+  test "pop() SHOULD return a default item and count an error if the queue is empty":
     var q = RingQue[4, int]()
-    expect IndexDefect:
-      discard q.pop()
+    initKrnlErrs()
+    check q.pop() == 0
+    check krnlErrCnt(ErrEventQueueEmpty) == 1
+    check q.len == 0
 
   test "clear() SHOULD empty the queue":
     var q = RingQue[4, int]()

@@ -4,7 +4,7 @@
 ##
 
 import std/[math, volatile]
-import armv7m/[core, nvic, scb, sig]
+import armv7m/[core, critsection, nvic, scb, sig]
 import plat, proj, vectortable
 import actr, actr_set, krnl_err, msgrouter, signal_registry
 import ../krnl_intf/[effects, event, signal, namespace, syscall]
@@ -154,15 +154,19 @@ proc dispatchIsrBody(
   # interrupts Thread mode or another (less urgent) dispatchIsr, both on MSP.
   assert (ctx.excReturn and 0x4'u32) == 0, "dispatchIsr interrupted a PSP context"
   assert k.actrRegistry[irqNmbr] != nil, "Actr not registered"
-  let
-    actr = k.actrRegistry[irqNmbr]
-    (poppedEvnt, moreEvents) = actr[].popEvent()
-  if moreEvents:
+  let actr = k.actrRegistry[irqNmbr]
+  var popped: tuple[evnt: Event, moreEvents: bool]
+
+  # Use a critical section to protect the event queue
+  # from ISRs and SVCs that are more urgent than this ISR
+  withIrqsMasked:
+    popped = actr[].popEvent()
+  if popped.moreEvents:
     sig.SIG.STIR.INTID(irqNmbr.uint32)
 
   # If the received message is stale, drop it but still run the handler with an event it ignores.
-  var evnt: Event = poppedEvnt
-  if poppedEvnt.sig == SigSysMsgRcvd and not isLive(poppedEvnt.val.uint32):
+  var evnt: Event = popped.evnt
+  if popped.evnt.sig == SigSysMsgRcvd and not isLive(popped.evnt.val.uint32):
     recordKrnlErr(ErrMsgStaleHandle)
     evnt = Event(sig: SigSysEmpty)
 

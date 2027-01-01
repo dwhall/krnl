@@ -141,19 +141,23 @@ test "using an item with a type of another size SHOULD fail and count an error":
   check read[uint32](battName, 0)[0] == DataStateNone
   check krnlErrCnt(ErrDataSzMismatch) == 3
 
-test "running out of records SHOULD panic":
+test "running out of records SHOULD fail and count an error":
   freshPlane()
   for name in 1'u32 .. 3'u32:
     discard subscribeDataItem(name, 1, subA)
-  expect AssertionDefect:
-    discard subscribeDataItem(4, 1, subA)
-  check krnlErrCnt(ErrDataNoRoom) == 1
+  check not subscribeDataItem(4, 1, subA)
+  check registerDataItem(4, 1, 0) == -1
+  check krnlErrCnt(ErrDataPanicNoRoom) == 2
+  check dataPoolUsed() == (byteCnt: 0, slotCnt: 3)
 
-test "running out of pool bytes SHOULD panic":
+test "running out of pool bytes SHOULD fail and count an error":
   freshPlane()
   discard registerDataItem(1, 12, 0)
-  expect AssertionDefect:
-    discard registerDataItem(2, 8, 0)
+  check registerDataItem(2, 8, 0) == -1
+  check krnlErrCnt(ErrDataPanicNoRoom) == 1
+  check dataPoolUsed().byteCnt == 12
+  check pub(1, 2, 7'u64, 0).isEmpty # the item can't be published
+  check read[uint64](2, 0)[0] == DataStateNone
 
 test "isPaddingFree SHOULD reject types with padding bytes":
   type

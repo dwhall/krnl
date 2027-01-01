@@ -114,25 +114,29 @@ proc msgAddr*(handle: uint32): pointer =
   let pool = poolOf(handle)
   addr msgMem[layout.firstByte[pool] + blockOf(handle) * poolCnfg[pool].blockSz]
 
-proc panicNoBlock() {.noreturn.} =
+proc panicNoBlock() =
+  ## Counts the error and calls the project's out-of-memory hook, if any.
   ## Running out of blocks is a sizing error: adjust proj.msgPoolCnfg().
-  recordKrnlErr(ErrMsgNoBlock)
+  recordKrnlErr(ErrMsgPanicNoBlock)
   if outOfMemHook != nil:
     outOfMemHook()
 
 proc allocMsgBlock*(msgSz: int): uint32 =
   ## Takes a block from the smallest pool whose blocks hold `msgSz` bytes
-  ## and returns the handle that names it.
+  ## and returns the handle that names it, or 0 if that pool has no free block
+  ## or no pool has blocks that big.
   for pool in 0 ..< poolCnt:
     if poolCnfg[pool].blockSz >= msgSz:
       if freeCnt[pool] == 0:
         panicNoBlock()
+        return 0
       dec freeCnt[pool]
       maxUsed[pool] = max(maxUsed[pool], poolCnfg[pool].blockCnt - freeCnt[pool])
       let blk = freeStack[entry(pool, freeCnt[pool])].int
       blocks[entry(pool, blk)].inUse = true
       return toHandle(pool, blk, blocks[entry(pool, blk)].gen)
   panicNoBlock() # no pool has blocks this big
+  0
 
 proc freeMsg*(handle: uint32) =
   ## Returns the block to its pool and bumps its generation, so every

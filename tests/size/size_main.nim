@@ -43,8 +43,9 @@ proc stRunning(
     if dataPub.isSome:
       dataPub.get.publishData(val)
     let msg = allocMsg(SizeMsg)
-    msg[SizeMsg] = SizeMsg(a: val, b: val)
-    sendMsg(ActrName(NS32(sizeActrName)), msg)
+    if not msg.isEmpty:
+      msg[SizeMsg] = SizeMsg(a: val, b: val)
+      sendMsg(ActrName(NS32(sizeActrName)), msg)
     syscallPostEvent(addr sizeAwsm, Event(sig: sig, val: val))
     syscallPublishEvent(Event(sig: sig, val: val))
     RetHandled
